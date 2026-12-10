@@ -4,4 +4,4 @@ The compiler also stops parsing `for { ... } -1` as subtraction, so fallback tai
 
 Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.11.2
 
-#Crisp #ProgrammingLanguages
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

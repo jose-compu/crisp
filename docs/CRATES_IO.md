@@ -7,7 +7,7 @@ Registry publication for the Crisp toolchain. Tracking issue: [#66](https://gith
 After you push an annotated release tag `vX.Y.Z`, the workflow [`.github/workflows/publish-crates.yml`](../.github/workflows/publish-crates.yml) runs on GitHub Actions:
 
 - **Trigger:** `push` of tags matching `v*.*.*`.
-- **Rerun:** **Actions → Publish to crates.io → Run workflow** (`workflow_dispatch`), with input `tag` set to e.g. `v1.11.2` (idempotent; already-published crate versions are skipped).
+- **Rerun:** **Actions → Publish to crates.io → Run workflow** (`workflow_dispatch`), with input `tag` set to e.g. `v1.11.3` (idempotent; already-published crate versions are skipped).
 - **Gate:** the checkout must have `[workspace.package] version` equal to the tag without the `v` prefix.
 - **Command:** `./scripts/publish-crates.sh --execute` in the documented crate order.
 - **Auth:** `CARGO_REGISTRY_TOKEN` from the repository secret `secrets.CARGO_REGISTRY_TOKEN` (never logged). The maintainer adds this secret under **Settings → Secrets and variables → Actions**.
@@ -72,7 +72,7 @@ Already-published versions are skipped. After each upload the script polls crate
 
 ## Preconditions
 
-1. `[workspace.package] version` matches the release tag (e.g. **1.11.2** for tag `v1.11.2`). Internal `[workspace.dependencies]` entries must include matching `version = "…"` alongside `path` so publish can rewrite to crates.io.
+1. `[workspace.package] version` matches the release tag (e.g. **1.11.3** for tag `v1.11.3`). Internal `[workspace.dependencies]` entries must include matching `version = "…"` alongside `path` so publish can rewrite to crates.io.
 2. `cargo fmt` / `clippy -D warnings` / `cargo test --workspace` green.
 3. Each package has `description`, `license`, `repository` (inherited from workspace).
 4. Name availability: `crisp` / `crpc` / `crisp-cli` are **taken**; publish CLI as **`crisp-lang`** (bins `crisp` / `reveal`). Library `crisp-*` names checked available (2026-08-14). See [#68](https://github.com/jose-compu/crisp/issues/68).

@@ -1,0 +1,5 @@
+headline: GitHub CI is faster and cheaper on every pull request
+benefit1: rust-cache and cargo nextest cut redundant compiles and test overhead
+benefit2: one ci-ok gate; cancel-in-progress on stale PR pushes
+benefit3: full ubuntu, macOS, and MSRV coverage unchanged on main
+tagline: Crisp Programming Language · v1.11.3

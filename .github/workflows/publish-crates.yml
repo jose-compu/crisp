@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Git tag to publish (e.g. v1.11.2)"
+        description: "Git tag to publish (e.g. v1.11.3)"
         required: true
         type: string
 
@@ -40,12 +40,12 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd719010bbe8b29114a4dd4ac8c9bb434d6bfa # v4.2.2
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 1
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
 
       - name: Verify workspace version matches tag
         run: |

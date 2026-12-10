@@ -313,7 +313,7 @@ Not committed to dates; tracked for direction only.
 
 **v1.5.0** is the first public release track. Flip visibility when ready ([#58](https://github.com/jose-compu/crisp/issues/58)).
 
-Current compiler: **v1.11.1**. Active milestones:
+Current compiler: **v1.11.2**. Active milestones:
 
 | Milestone | Semver | Focus | Board |
 |-----------|--------|--------|-------|
@@ -331,6 +331,8 @@ Current compiler: **v1.11.1**. Active milestones:
 | **v1.10.0** | minor | slices `xs[lo..hi]`, `extern rust` `vec<str>`/`vec<bool>`, trait impl set + `dyn` E0091 (shipped) | label `release:v1.10.0` · [#159](https://github.com/jose-compu/crisp/issues/159), [#158](https://github.com/jose-compu/crisp/issues/158), [#59](https://github.com/jose-compu/crisp/issues/59) |
 | **v1.11.0** | minor | JSON `{ k: v }` / `[…]` literals, `extern rust` `json`, fixed `[T; N]` (shipped) | label `release:v1.11.0` · [#166](https://github.com/jose-compu/crisp/issues/166)–[#169](https://github.com/jose-compu/crisp/issues/169) |
 | **v1.11.1** | patch | Prelude `use` shadows OS names (`path_is_file`, …) instead of E0038 (shipped) | label `release:v1.11.1` · [#173](https://github.com/jose-compu/crisp/issues/173) |
+| **v1.11.2** | patch | Early `return` inside loops; parser control-expression / unary `-` fix (shipped) | label `release:v1.11.2` · [#182](https://github.com/jose-compu/crisp/issues/182) |
+| **v1.12.0** | minor | `crisp.toml` optional `cargo_name` for emitted Cargo package name | label `release:v1.12.0` · [#177](https://github.com/jose-compu/crisp/issues/177) |
 | **v2.0.0** | major | Compiler-as-library + self-hosting (Phase 2) | [milestone](https://github.com/jose-compu/crisp/milestone/4) |
 
 | Priority | Theme | Examples |
@@ -338,7 +340,7 @@ Current compiler: **v1.11.1**. Active milestones:
 | **P0** | Public flip | [#58](https://github.com/jose-compu/crisp/issues/58) |
 | **P1** | Trait bounds / `dyn` polish | [#59](https://github.com/jose-compu/crisp/issues/59) (defaults + method-set E0092 + `dyn` E0091 in v1.10.0; generic trait bounds remain) |
 | **P2** | Marketplace listing, channels / self-hosting | [#57](https://github.com/jose-compu/crisp/issues/57) (VSIX script landed), [#38](https://github.com/jose-compu/crisp/issues/38), [#30](https://github.com/jose-compu/crisp/issues/30)–[#32](https://github.com/jose-compu/crisp/issues/32) |
-| **P1** | crates.io publish (v1.11.1) | [#66](https://github.com/jose-compu/crisp/issues/66) ([CRATES_IO.md](docs/CRATES_IO.md)) |
+| **P1** | crates.io publish (v1.11.2) | [#66](https://github.com/jose-compu/crisp/issues/66) ([CRATES_IO.md](docs/CRATES_IO.md)) |
 | **P2** | v1.7 language: first-class closures | [#72](https://github.com/jose-compu/crisp/issues/72) (shipped in v1.7.0) |
 
 Filter: [issues with `epic:publication`](https://github.com/jose-compu/crisp/issues?q=is%3Aissue+is%3Aopen+label%3Aepic%3Apublication).
@@ -348,6 +350,28 @@ Filter: [issues with `epic:publication`](https://github.com/jose-compu/crisp/iss
 ### Shipped — v1.11.1 (prelude shadow)
 
 - [x] **Prelude `use` shadow** — explicit `use shim { path_is_file }` binds the import, not E0038; E0038 names both modules ([#173](https://github.com/jose-compu/crisp/issues/173))
+
+### Shipped — v1.11.2 (early return, control-expression parse)
+
+- [x] **Early `return` in loops** — `return` inside `while` / `for` / `loop` leaves the enclosing function (spec §6.4), not only the loop ([#182](https://github.com/jose-compu/crisp/issues/182))
+- [x] **Unary `-` after control expressions** — parser stops binding `-` to the tail of `if` / `match` / `while` / etc., so fallback tails like `else -1` and similar forms parse correctly
+
+## lacan-scan Crispification
+
+Major track (roadmap only; capability work is tracked in GitHub, master checklist [#194](https://github.com/jose-compu/crisp/issues/194)).
+
+**Goal:** Shrink Rust in [jose-compu/lacan-scan](https://github.com/jose-compu/lacan-scan) `lacan_shim` (~3.7k lines at v8.1.0) by rewriting policy and helpers in Crisp while honoring Crisp’s README stance—explicit on demand, implicit by default—and the [Philosophy](README.md#philosophy) goals: types and errors **inferred globally** when the source stays silent; Crisp is a **front end that produces Rust** (`rustc` remains the authority on memory safety); **high-performance prototyping** (native code via `rustc`); **HM-style implicit type inference**; **tooling-first ergonomics**.
+
+**Concrete milestones** (prerequisites from [#183](https://github.com/jose-compu/crisp/issues/183)–[#194](https://github.com/jose-compu/crisp/issues/194); module order from [#194](https://github.com/jose-compu/crisp/issues/194)):
+
+| Milestone | Compiler / stdlib gates | lacan_shim modules targeted |
+|-----------|-------------------------|-----------------------------|
+| **M1 (v1.12.x)** | [#177](https://github.com/jose-compu/crisp/issues/177) `cargo_name`, [#183](https://github.com/jose-compu/crisp/issues/183) string, [#185](https://github.com/jose-compu/crisp/issues/185) constants, [#184](https://github.com/jose-compu/crisp/issues/184) regex | `mcp`, `pipe_risk`, `inject_match`, `npm` (~330 lines) |
+| **M2** | [#193](https://github.com/jose-compu/crisp/issues/193) vec helpers, [#189](https://github.com/jose-compu/crisp/issues/189) fs, [#190](https://github.com/jose-compu/crisp/issues/190) process | `lib.rs` glue (discovery, git/CLI, config paths) |
+| **M3** | [#186](https://github.com/jose-compu/crisp/issues/186) bitwise, [#187](https://github.com/jose-compu/crisp/issues/187) char/unicode, [#188](https://github.com/jose-compu/crisp/issues/188) bytes, [#191](https://github.com/jose-compu/crisp/issues/191) json, [#192](https://github.com/jose-compu/crisp/issues/192) toml | `sarif`, hidden-character / decoder paths, config, `artifacts` binary parsing |
+| **M4** | [#178](https://github.com/jose-compu/crisp/issues/178) opaque Rust types, [#179](https://github.com/jose-compu/crisp/issues/179) tree-sitter cookbook, [#180](https://github.com/jose-compu/crisp/issues/180) map/set, early `return` ([#182](https://github.com/jose-compu/crisp/issues/182), shipped v1.11.2) | `flow`, `prompt`, `model_load` policy in Crisp; tree-sitter / minijinja engines remain Rust-backed |
+
+**Progress metric (each milestone):** percentage of `lacan_shim` Rust LOC moved to Crisp (measured in the lacan-scan repo), lacan-scan rule fixtures green, and **no >10% slowdown** on benchmark corpora per [#194](https://github.com/jose-compu/crisp/issues/194) (lacan-scan, langchain, llama_index; median wall time and peak RSS).
 
 ### Shipped — v1.11.0 (JSON literals, fixed arrays)
 
@@ -447,4 +471,4 @@ Prefer implicit binders (`id(x: T)`, `type Pair = { left: A, right: B }`). `<>` 
 
 ---
 
-*Last updated: 2026-11-06 — v1.11.1 shipped.*
+*Last updated: 2026-12-10 — v1.11.2 shipped; lacan-scan Crispification track.*

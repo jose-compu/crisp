@@ -23,7 +23,7 @@ jobs:
       force_full: ${{ steps.out.outputs.force_full }}
       changed_crates: ${{ steps.out.outputs.changed_crates }}
     steps:
-      - uses: actions/checkout@11bd719010bbe8b29114a4dd4ac8c9bb434d6bfa # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
       - id: out
@@ -56,11 +56,11 @@ jobs:
     name: fmt
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd719010bbe8b29114a4dd4ac8c9bb434d6bfa # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
         with:
           components: rustfmt
-      - uses: Swatinem/rust-cache@5a802f319b9d30f855e317440f29c9da2cb3b101 # v2.7.8
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
       - run: cargo fmt --all -- --check
 
   ubuntu:
@@ -68,11 +68,11 @@ jobs:
     needs: [fmt, scope]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd719010bbe8b29114a4dd4ac8c9bb434d6bfa # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@5a802f319b9d30f855e317440f29c9da2cb3b101 # v2.7.8
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@d6722c82e96dcd2eea6320dc7549a88bce32ceb4 # cargo-nextest
@@ -96,11 +96,11 @@ jobs:
     needs: [fmt, scope]
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@11bd719010bbe8b29114a4dd4ac8c9bb434d6bfa # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@5a802f319b9d30f855e317440f29c9da2cb3b101 # v2.7.8
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
       - uses: taiki-e/install-action@d6722c82e96dcd2eea6320dc7549a88bce32ceb4 # cargo-nextest
         with:
           tool: cargo-nextest
@@ -116,12 +116,12 @@ jobs:
     needs: [fmt, scope]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd719010bbe8b29114a4dd4ac8c9bb434d6bfa # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # toolchain pin action
         with:
           toolchain: 1.85.0
           components: clippy
-      - uses: Swatinem/rust-cache@5a802f319b9d30f855e317440f29c9da2cb3b101 # v2.7.8
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
         with:
           key: msrv-1.85.0
       - uses: taiki-e/install-action@d6722c82e96dcd2eea6320dc7549a88bce32ceb4 # cargo-nextest

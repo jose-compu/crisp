@@ -3,8 +3,21 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
   pull_request:
   merge_group:
+  schedule:
+    - cron: "17 6 * * *" # daily full suite; skipped when main unchanged since last success
+  workflow_dispatch:
+    inputs:
+      force_full:
+        description: "Run full workspace suite (ignore affected selection)"
+        type: boolean
+        default: true
+      simulate_daily_skip:
+        description: "Simulate scheduled run with no new commits on main (skip all jobs)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -16,44 +29,112 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
-  scope:
-    name: scope
+  plan:
+    name: plan
     runs-on: ubuntu-latest
     outputs:
-      force_full: ${{ steps.out.outputs.force_full }}
-      changed_crates: ${{ steps.out.outputs.changed_crates }}
+      suite_mode: ${{ steps.plan.outputs.suite_mode }}
+      skip_reason: ${{ steps.plan.outputs.skip_reason }}
+      pkg_args: ${{ steps.plan.outputs.pkg_args }}
+      crate_csv: ${{ steps.plan.outputs.crate_csv }}
+      run_label: ${{ steps.plan.outputs.run_label }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
-      - id: out
+      - name: Decide suite (full / affected / skip)
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          force=false
-          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == "refs/heads/main" ]]; then
-            force=true
-          elif [[ "${{ github.event_name }}" == "merge_group" ]]; then
-            force=true
-          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            base="${{ github.event.pull_request.base.sha }}"
-            head="${{ github.sha }}"
-            if git diff --name-only "$base" "$head" | grep -Eq \
-              '^(Cargo\.toml|Cargo\.lock|rust-toolchain|\.github/|examples/)'; then
-              force=true
-            fi
-            if git diff --name-only "$base" "$head" | grep -Eq 'crates/[^/]+/tests/fixtures/'; then
-              force=true
-            fi
-            crates="$(git diff --name-only "$base" "$head" | grep -E '^crates/[^/]+/' | cut -d/ -f2 | sort -u | tr '\n' ',' | sed 's/,$//' || true)"
-          else
-            crates="all"
+          chmod +x scripts/affected-crates.sh
+
+          EVENT="${{ github.event_name }}"
+          RUN_LABEL="unknown"
+
+          if [[ "${{ inputs.simulate_daily_skip }}" == "true" ]]; then
+            echo "suite_mode=skip" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=simulate_daily_skip" >> "$GITHUB_OUTPUT"
+            echo "pkg_args=" >> "$GITHUB_OUTPUT"
+            echo "crate_csv=" >> "$GITHUB_OUTPUT"
+            echo "run_label=daily-skipped-simulated" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "force_full=$force" >> "$GITHUB_OUTPUT"
-          echo "changed_crates=${crates:-none}" >> "$GITHUB_OUTPUT"
-          echo "force_full=$force changed_crates=${crates:-none}"
+
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            if [[ "${{ inputs.force_full }}" == "true" ]]; then
+              ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full HEAD HEAD
+              echo "run_label=workflow-dispatch-full" >> "$GITHUB_OUTPUT"
+            else
+              ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" origin/main HEAD
+              echo "run_label=workflow-dispatch-affected" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          if [[ "$EVENT" == "merge_group" ]]; then
+            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full HEAD HEAD
+            echo "run_label=merge-queue-full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT" == "schedule" ]]; then
+            git fetch origin main --depth=1 2>/dev/null || true
+            CURRENT="$(git rev-parse origin/main 2>/dev/null || git rev-parse HEAD)"
+            LAST="$(gh api "repos/${{ github.repository }}/actions/workflows/${{ github.workflow }}.yml/runs" \
+              -f event=schedule -f status=completed -f per_page=30 \
+              --jq '[.workflow_runs[] | select(.conclusion=="success")][0].head_sha' 2>/dev/null || true)"
+            if [[ -n "$LAST" && "$LAST" == "$CURRENT" ]]; then
+              echo "suite_mode=skip" >> "$GITHUB_OUTPUT"
+              echo "skip_reason=no_new_commits_on_main" >> "$GITHUB_OUTPUT"
+              echo "pkg_args=" >> "$GITHUB_OUTPUT"
+              echo "crate_csv=" >> "$GITHUB_OUTPUT"
+              echo "run_label=daily-skipped-no-changes" >> "$GITHUB_OUTPUT"
+              echo "Daily skip: main still at $CURRENT (last successful schedule $LAST)"
+              exit 0
+            fi
+            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full HEAD HEAD
+            echo "run_label=daily-full" >> "$GITHUB_OUTPUT"
+            echo "Daily full: main at $CURRENT (was $LAST at last successful schedule; includes release merges)"
+            exit 0
+          fi
+
+          if [[ "$EVENT" == "push" && "${{ github.ref }}" == refs/tags/v* ]]; then
+            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" \
+              "${{ github.event.before }}" "${{ github.sha }}"
+            echo "run_label=push-tag-affected-or-full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT" == "pull_request" ]]; then
+            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" \
+              "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
+            echo "run_label=pr-affected-or-full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT" == "push" && "${{ github.ref }}" == "refs/heads/main" ]]; then
+            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" \
+              "${{ github.event.before }}" "${{ github.sha }}"
+            echo "run_label=push-main-affected-or-full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full HEAD HEAD
+          echo "run_label=fallback-full" >> "$GITHUB_OUTPUT"
+      - name: Log plan
+        run: |
+          echo "run_label=${{ steps.plan.outputs.run_label }}"
+          echo "suite_mode=${{ steps.plan.outputs.suite_mode }}"
+          echo "skip_reason=${{ steps.plan.outputs.skip_reason }}"
+          echo "crates=${{ steps.plan.outputs.crate_csv }}"
+          echo "pkg_args=${{ steps.plan.outputs.pkg_args }}"
 
   fmt:
     name: fmt
+    needs: plan
+    if: needs.plan.outputs.suite_mode != 'skip'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -65,7 +146,8 @@ jobs:
 
   ubuntu:
     name: clippy + test (ubuntu-latest)
-    needs: [fmt, scope]
+    needs: [plan, fmt]
+    if: needs.plan.outputs.suite_mode != 'skip'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -75,25 +157,39 @@ jobs:
       - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0 cargo-nextest
+      - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0
         with:
           tool: cargo-nextest
-      - name: CI scope (PR)
-        if: github.event_name == 'pull_request'
+      - name: Suite mode
         run: |
-          echo "Changed workspace crates: ${{ needs.scope.outputs.changed_crates }}"
-          echo "Policy: full workspace via cargo nextest (ubuntu wall ~3.5m baseline; cache+nextest path)."
-          echo "force_full=${{ needs.scope.outputs.force_full }}"
-      - name: Build workspace once
-        run: cargo build --workspace --all-targets
+          echo "label=${{ needs.plan.outputs.run_label }}"
+          echo "mode=${{ needs.plan.outputs.suite_mode }} crates=${{ needs.plan.outputs.crate_csv }}"
+      - name: Build
+        run: |
+          if [[ "${{ needs.plan.outputs.suite_mode }}" == full ]]; then
+            cargo build --workspace --all-targets
+          else
+            cargo build ${{ needs.plan.outputs.pkg_args }} --all-targets
+          fi
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          if [[ "${{ needs.plan.outputs.suite_mode }}" == full ]]; then
+            cargo clippy --workspace --all-targets -- -D warnings
+          else
+            cargo clippy ${{ needs.plan.outputs.pkg_args }} --all-targets -- -D warnings
+          fi
       - name: Tests (nextest)
-        run: cargo nextest run --workspace --failure-output=final
+        run: |
+          if [[ "${{ needs.plan.outputs.suite_mode }}" == full ]]; then
+            cargo nextest run --workspace --failure-output=final
+          else
+            cargo nextest run ${{ needs.plan.outputs.pkg_args }} --failure-output=final
+          fi
 
   macos:
     name: clippy + test (macos-latest)
-    needs: [fmt, scope]
+    needs: [plan, fmt]
+    if: needs.plan.outputs.suite_mode != 'skip'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -101,38 +197,53 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
-      - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0 cargo-nextest
+      - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0
         with:
           tool: cargo-nextest
-      - name: Build workspace once
-        run: cargo build --workspace --all-targets
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Tests (nextest)
+      - name: macOS (PR / push = check+clippy affected; full suite = nextest)
+        run: |
+          echo "mode=${{ needs.plan.outputs.suite_mode }} label=${{ needs.plan.outputs.run_label }}"
+      - name: Build + clippy
+        run: |
+          if [[ "${{ needs.plan.outputs.suite_mode }}" == full ]]; then
+            cargo build --workspace --all-targets
+            cargo clippy --workspace --all-targets -- -D warnings
+          else
+            cargo build ${{ needs.plan.outputs.pkg_args }} --all-targets
+            cargo clippy ${{ needs.plan.outputs.pkg_args }} --all-targets -- -D warnings
+          fi
+      - name: Tests (nextest, full suite only)
+        if: needs.plan.outputs.suite_mode == 'full'
         run: cargo nextest run --workspace --failure-output=final
 
   msrv:
     name: MSRV (1.85)
-    needs: [fmt, scope]
+    needs: [plan, fmt]
+    if: needs.plan.outputs.suite_mode != 'skip'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable (1.85.0 toolchain input)
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.85.0
           components: clippy
       - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
         with:
           key: msrv-1.85.0
-      - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0 cargo-nextest
+      - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0
         with:
           tool: cargo-nextest
-      - name: MSRV check + clippy (all PRs)
+      - name: MSRV check + clippy
         run: |
-          cargo check --workspace --all-targets
-          cargo clippy --workspace --all-targets -- -D warnings
-      - name: MSRV full tests (main + merge queue only)
-        if: github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+          if [[ "${{ needs.plan.outputs.suite_mode }}" == full ]]; then
+            cargo check --workspace --all-targets
+            cargo clippy --workspace --all-targets -- -D warnings
+          else
+            cargo check ${{ needs.plan.outputs.pkg_args }} --all-targets
+            cargo clippy ${{ needs.plan.outputs.pkg_args }} --all-targets -- -D warnings
+          fi
+      - name: MSRV tests (full suite only)
+        if: needs.plan.outputs.suite_mode == 'full'
         run: |
           cargo build --workspace --all-targets
           cargo nextest run --workspace --failure-output=final
@@ -140,11 +251,14 @@ jobs:
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    needs: [fmt, ubuntu, macos, msrv]
+    needs: [plan, fmt, ubuntu, macos, msrv]
     if: always()
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - if: needs.plan.outputs.suite_mode == 'skip'
+        run: |
+          echo "CI skipped (${{ needs.plan.outputs.run_label }}: ${{ needs.plan.outputs.skip_reason }})"
+      - if: needs.plan.outputs.suite_mode != 'skip' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
         run: |
           echo "One or more CI jobs failed or were cancelled."
           exit 1
-      - run: echo "All required CI jobs succeeded."
+      - run: echo "ci-ok (${{ needs.plan.outputs.run_label || 'skip' }})"

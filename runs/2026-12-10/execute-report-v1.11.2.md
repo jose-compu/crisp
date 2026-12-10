@@ -6,33 +6,45 @@
 |------|--------|
 | PR [#195](https://github.com/jose-compu/crisp/pull/195) squash-merge | `6c4934da3dd61d0f4f55eea7a7bb3b7031d37fbe` |
 | Annotated tag `v1.11.2` | Points at merge SHA |
-| GitHub Release | [v1.11.2](https://github.com/jose-compu/crisp/releases/tag/v1.11.2) — asset `linkedin-v1.11.2.png` only |
-| `docs` branch site | [9ee1df2](https://github.com/jose-compu/crisp/commit/9ee1df2) — v1.11.2 + roadmap pointer on docs hub |
-| Live site | https://crisp-lang.org/ and `llms.txt` show **1.11.2** |
-| Local gates (pre-merge) | `cargo fmt`, `clippy -D warnings`, `cargo test --workspace` green on release branch |
-| Benchmarks | `runs/bench-v1.11.2.md` — hello + lacan-scan v8.1.0, all &lt;10% vs v1.11.1 |
+| GitHub Release | [v1.11.2](https://github.com/jose-compu/crisp/releases/tag/v1.11.2) — asset `linkedin-v1.11.2.png` |
+| `docs` branch site | `9ee1df2` — v1.11.2 + roadmap pointer |
+| Fix PR [#196](https://github.com/jose-compu/crisp/pull/196) squash-merge | `b381b32ec1a7795f15dc6122b3d4a2b7c1f83974` |
+| LinkedIn banner (latest asset) | https://github.com/jose-compu/crisp/releases/download/v1.11.2/linkedin-v1.11.2.png |
 
-## #182 / v1.11.2 scope
+## PR #196 (publish workflow + banner)
 
-- CIR `Return`, lowering with closure `loop`/`break` shim, `Never` unify, Rust emit.
-- Parser: no binary `-` glued to `for`/`if`/control tails (`return_in_for_parse` test).
-- `examples/early_return`, emit fixture + `v1_11_2.rs`.
-
-## Roadmap (owner request, in merge)
-
-- `ROADMAP.md` / `README.md`: lacan-scan Crispification M1–M4 after v1.11.2; **v1.12.0** / [#177](https://github.com/jose-compu/crisp/issues/177) unchanged; philosophy quoted from README; gates [#183](https://github.com/jose-compu/crisp/issues/183)–[#194](https://github.com/jose-compu/crisp/issues/194); progress = Rust vs Crisp LOC in `lacan_shim`.
-- `CHANGELOG.md` [1.11.2] notes roadmap/lacan-scan track.
-- Docs site: `docs/docs.html` “Roadmap (after v1.11.2)” section → main `ROADMAP.md#lacan-scan-crispification`.
+- Replaced broken heredoc in **Publish to crates.io** version check with `python3 -c` + `tomllib`.
+- Banner: wordmark **Crisp Programming Language** at ~version scale; hanging-indent bullets; re-rendered PNG; post hashtags updated.
 
 ## crates.io / publish workflow
 
-- Tag push [run 48579912511](https://github.com/jose-compu/crisp/actions/runs/48579912511) failed at “Verify workspace version” (heredoc inside `$( … )` in YAML).
-- Fix PR: _(filled after merge)_ — one-line `python3 -c` + `tomllib` version read; `workflow_dispatch` still checks out `refs/tags/${tag}`.
-- Dispatch rerun: _(run URL + conclusion after `workflow_dispatch` tag=v1.11.2)_.
-- crates.io: _(versions after successful publish, else PENDING if token missing)_.
+- Failed tag push run: [48579912511](https://github.com/jose-compu/crisp/actions/runs/48579912511) (heredoc; fixed on `main` in #196).
+- **`workflow_dispatch`:** agent `gh workflow run … -f tag=v1.11.2` → **HTTP 403** (integration cannot dispatch). Maintainer must run **Actions → Publish to crates.io → Run workflow** on `main` with `tag=v1.11.2` (workflow on `main` uses fixed step; job checks out the tag).
+- **crates.io:** `crisp-lang@1.11.2` (and sibling workspace crates) **not indexed** until a successful publish run.
 
-## `verify_release.sh v1.11.2 6c4934d…`
+## `verify_release.sh v1.11.2 6c4934da3dd61d0f4f55eea7a7bb3b7031d37fbe`
 
 ```
-(paste full verifier output after dispatch)
+=== verify_release v1.11.2 ===
+OK: tag v1.11.2 -> 6c4934da3dd61d0f4f55eea7a7bb3b7031d37fbe
+OK: tag matches recorded merge SHA
+OK: no floating vX or vX.Y tags
+OK: Cargo.toml workspace version 1.11.2
+NOTE: crisp not on PATH; skip local --version
+OK: GitHub Release v1.11.2 exists and names 1.11.2 (1 assets)
+OK: release asset linkedin-v1.11.2.png present
+NOTE: crates.io crisp-lang@1.11.2 not indexed yet
+FAIL: publish-crates workflow run 48579912511 conclusion=failure (see Actions logs)
+```
+
+After manual dispatch succeeds, re-run:
+
+```bash
+./scripts/verify_release.sh v1.11.2 6c4934da3dd61d0f4f55eea7a7bb3b7031d37fbe
+```
+
+Manual dispatch:
+
+```bash
+gh workflow run publish-crates.yml --repo jose-compu/crisp --ref main -f tag=v1.11.2
 ```

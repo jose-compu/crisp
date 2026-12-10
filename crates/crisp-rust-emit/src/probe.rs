@@ -650,6 +650,13 @@ fn emit_expr_inner(
         ExprKind::Continue => {
             let _ = write!(out, "continue");
         }
+        ExprKind::Return(value) => {
+            let _ = write!(out, "return");
+            if let Some(v) = value {
+                let _ = write!(out, " ");
+                emit_expr(out, v, osig, ownership);
+            }
+        }
         ExprKind::Assign { target, value } => {
             let _ = write!(out, "{{ {} = ", target.name);
             emit_expr(out, value, osig, ownership);

@@ -1,0 +1,14 @@
+find(xs, n) = {
+    for x in xs {
+        if x == n then return x
+    }
+    -1
+}
+
+test "return leaves function not loop" = {
+    assert_eq(find([1, 5, 2], 5), 5)
+}
+
+pub main() = {
+    print(find([1, 2, 7], 7))
+}

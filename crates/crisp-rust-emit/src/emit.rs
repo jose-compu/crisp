@@ -212,6 +212,7 @@ fn crate_emits_crisp_error(cir: &CirCrate) -> bool {
             CirExpr::Catch { expr, arms, .. } => {
                 expr_fallible(expr) || arms.iter().any(|a| expr_fallible(&a.body))
             }
+            CirExpr::Return { value, .. } => value.as_ref().is_some_and(|v| expr_fallible(v)),
             _ => false,
         }
     }
@@ -856,6 +857,10 @@ fn emit_block_body(
             let _ = write!(out, "{pad}");
             emit_throw_stmt(out, tail, current_module, map);
             let _ = writeln!(out);
+        } else if matches!(tail.as_ref(), CirExpr::Return { .. }) {
+            let _ = write!(out, "{pad}");
+            emit_expr(out, tail, current_module, map);
+            let _ = writeln!(out);
         } else if fn_fallible {
             let _ = write!(out, "{pad}Ok(");
             emit_expr(out, tail, current_module, map);
@@ -1376,6 +1381,26 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
             map.record(out.len() as u32, *span);
             let _ = write!(out, "continue");
         }
+        CirExpr::Return {
+            value,
+            wrap_ok,
+            span,
+        } => {
+            map.record(out.len() as u32, *span);
+            let _ = write!(out, "return");
+            if *wrap_ok {
+                if let Some(v) = value {
+                    let _ = write!(out, " Ok(");
+                    emit_expr(out, v, current_module, map);
+                    let _ = write!(out, ")");
+                } else {
+                    let _ = write!(out, " Ok(())");
+                }
+            } else if let Some(v) = value {
+                let _ = write!(out, " ");
+                emit_expr(out, v, current_module, map);
+            }
+        }
         CirExpr::Unsafe { body, span } => {
             map.record(out.len() as u32, *span);
             let _ = write!(out, "unsafe ");
@@ -1683,7 +1708,7 @@ fn walk_expr_index_assign(expr: &CirExpr, names: &mut HashSet<String>) {
             walk_expr_index_assign(cond, names);
             walk_expr_index_assign(body, names);
         }
-        CirExpr::Break { value, .. } => {
+        CirExpr::Break { value, .. } | CirExpr::Return { value, .. } => {
             if let Some(v) = value {
                 walk_expr_index_assign(v, names);
             }

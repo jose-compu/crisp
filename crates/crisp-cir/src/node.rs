@@ -383,6 +383,12 @@ pub enum CirExpr {
     Continue {
         span: Span,
     },
+    /// Early exit from the enclosing function (`wrap_ok` → `return Ok(...)` when fallible).
+    Return {
+        value: Option<Box<CirExpr>>,
+        wrap_ok: bool,
+        span: Span,
+    },
     Unsafe {
         body: Box<CirExpr>,
         span: Span,

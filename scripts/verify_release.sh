@@ -112,7 +112,17 @@ assets = r.get("assets") or []
 print(json.dumps({"asset_count": len(assets), "names": [a["name"] for a in assets]}))
 ' "$VER" "$TAG" >/tmp/crisp_verify_assets.json
 ASSET_COUNT="$(python3 -c 'import json; print(json.load(open("/tmp/crisp_verify_assets.json"))["asset_count"])')"
+ASSET_NAMES="$(python3 -c 'import json; print(json.load(open("/tmp/crisp_verify_assets.json"))["names"])')"
 ok "GitHub Release $TAG exists and names $VER ($ASSET_COUNT assets)"
+BANNER_NAME="linkedin-${TAG}.png"
+if echo "$ASSET_NAMES" | grep -q "$BANNER_NAME"; then
+  ok "release asset $BANNER_NAME present"
+else
+  die "expected exactly one release asset $BANNER_NAME, got: $ASSET_NAMES"
+fi
+if [[ "$ASSET_COUNT" -ne 1 ]]; then
+  die "expected exactly 1 release asset, got $ASSET_COUNT"
+fi
 
 # --- publish workflow + crates.io ---
 CRATES_IO_OK=0

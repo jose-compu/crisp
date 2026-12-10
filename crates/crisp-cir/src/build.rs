@@ -499,6 +499,8 @@ struct LowerCtx<'a> {
     extern_fns: &'a std::collections::BTreeSet<String>,
     shape_fields: &'a BTreeMap<String, Vec<String>>,
     mono_subst: &'a BTreeMap<String, Ty>,
+    fn_fallible: bool,
+    closure_depth: u32,
 }
 
 impl<'a> LowerCtx<'a> {
@@ -512,7 +514,19 @@ impl<'a> LowerCtx<'a> {
             extern_fns,
             shape_fields,
             mono_subst,
+            fn_fallible: false,
+            closure_depth: 0,
         }
+    }
+
+    fn with_fn_fallible(mut self, fallible: bool) -> Self {
+        self.fn_fallible = fallible;
+        self
+    }
+
+    fn in_closure(mut self) -> Self {
+        self.closure_depth += 1;
+        self
     }
 
     fn expr_ty(&self, typed: &TypedCrate, span: Span) -> Option<CirTy> {
@@ -820,7 +834,7 @@ fn lower_body(
                 locals,
                 struct_fields,
                 fn_modules,
-                LowerCtx::new(extern_fns, shape_fields, mono_subst),
+                LowerCtx::new(extern_fns, shape_fields, mono_subst).with_fn_fallible(fn_fallible),
             );
             CirBlock {
                 stmts: vec![],
@@ -867,7 +881,8 @@ fn lower_block(
                         locals,
                         struct_fields,
                         fn_modules,
-                        LowerCtx::new(extern_fns, shape_fields, mono_subst),
+                        LowerCtx::new(extern_fns, shape_fields, mono_subst)
+                            .with_fn_fallible(fn_fallible),
                     );
                     if should_clone_at_bind(osig, &name.name, value) {
                         lowered = CirExpr::Clone {
@@ -897,7 +912,8 @@ fn lower_block(
                     locals,
                     struct_fields,
                     fn_modules,
-                    LowerCtx::new(extern_fns, shape_fields, mono_subst),
+                    LowerCtx::new(extern_fns, shape_fields, mono_subst)
+                        .with_fn_fallible(fn_fallible),
                 )));
             }
             Stmt::Assign { target, value, .. } => {
@@ -913,7 +929,8 @@ fn lower_block(
                         locals,
                         struct_fields,
                         fn_modules,
-                        LowerCtx::new(extern_fns, shape_fields, mono_subst),
+                        LowerCtx::new(extern_fns, shape_fields, mono_subst)
+                            .with_fn_fallible(fn_fallible),
                     ),
                     span: value.span,
                 });
@@ -931,14 +948,43 @@ fn lower_block(
             locals,
             struct_fields,
             fn_modules,
-            LowerCtx::new(extern_fns, shape_fields, mono_subst),
+            LowerCtx::new(extern_fns, shape_fields, mono_subst).with_fn_fallible(fn_fallible),
         )
     });
-    let _ = fn_fallible;
     CirBlock {
         stmts,
         tail: tail.map(Box::new),
         span: block.span,
+    }
+}
+
+/// Closures lower `return` to `break`; wrap the body in `loop { … }` so Rust exits the closure.
+fn wrap_closure_body(body: CirExpr, span: Span) -> CirExpr {
+    use crate::node::{CirBlock, CirExpr as E, CirStmt};
+    let inner = match body {
+        E::Block(mut b) => {
+            if let Some(tail) = b.tail.take() {
+                b.stmts.push(CirStmt::Expr(E::Break {
+                    value: Some(tail),
+                    span,
+                }));
+            } else {
+                b.stmts.push(CirStmt::Expr(E::Break { value: None, span }));
+            }
+            E::Block(b)
+        }
+        other => E::Block(CirBlock {
+            stmts: vec![],
+            tail: Some(Box::new(E::Break {
+                value: Some(Box::new(other)),
+                span,
+            })),
+            span,
+        }),
+    };
+    E::Loop {
+        body: Box::new(inner),
+        span,
     }
 }
 
@@ -1676,6 +1722,8 @@ fn lower_expr_raw(
                 extern_fns: ctx.extern_fns,
                 shape_fields: ctx.shape_fields,
                 mono_subst: ctx.mono_subst,
+                fn_fallible: ctx.fn_fallible,
+                closure_depth: ctx.closure_depth,
             };
             let lowered = lower_expr(
                 inner,
@@ -1922,6 +1970,34 @@ fn lower_expr_raw(
             span: expr.span,
         },
         ExprKind::Continue => E::Continue { span: expr.span },
+        ExprKind::Return(value) => {
+            let lowered = value.as_ref().map(|v| {
+                Box::new(lower_expr(
+                    v,
+                    module,
+                    osig,
+                    typed,
+                    ownership,
+                    errors,
+                    locals,
+                    struct_fields,
+                    fn_modules,
+                    ctx,
+                ))
+            });
+            if ctx.closure_depth > 0 {
+                E::Break {
+                    value: lowered,
+                    span: expr.span,
+                }
+            } else {
+                E::Return {
+                    value: lowered,
+                    wrap_ok: ctx.fn_fallible,
+                    span: expr.span,
+                }
+            }
+        }
         ExprKind::Index { base, index } => {
             let ty = ctx.expr_ty(typed, expr.span).unwrap_or(CirTy::Error);
             E::Index {
@@ -2124,7 +2200,7 @@ fn lower_expr_raw(
             ownership,
             errors,
             &mut locals.clone(),
-            false,
+            ctx.fn_fallible,
             struct_fields,
             fn_modules,
             ctx.extern_fns,
@@ -2146,9 +2222,13 @@ fn lower_expr_raw(
                 &local,
                 struct_fields,
                 fn_modules,
-                ctx,
+                ctx.in_closure(),
             );
-            let ret = cir_expr_value_ty(&body_e).unwrap_or(CirTy::Error);
+            let body_e = wrap_closure_body(body_e, expr.span);
+            let ret = ctx
+                .expr_ty(typed, expr.span)
+                .or_else(|| cir_expr_value_ty(&body_e))
+                .unwrap_or(CirTy::Error);
             let ptys: Vec<CirTy> = params.iter().map(|_| CirTy::Error).collect();
             E::Lambda {
                 params: params.iter().map(|p| p.name.name.clone()).collect(),

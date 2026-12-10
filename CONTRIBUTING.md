@@ -6,7 +6,7 @@ Thank you for contributing. Crisp is a **Rust-hosted bootstrap** compiler that t
 
 - Rust **1.85+** (MSRV in `[workspace.package] rust-version`; local default via `rust-toolchain.toml` → stable)
 - `cargo`, `rustc`, and preferably `rustfmt` / `clippy` on `PATH`
-- CI: [`ci-ok`](.github/workflows/ci.yml) — affected crates on PRs / `main` pushes; full suite on schedule (if `main` moved), merge queue, releases
+- CI: [`ci-ok`](.github/workflows/ci.yml) — affected crates on PRs, `main` pushes, and release tags; full suite on schedule when `main` moved (e.g. day after a release merge), plus merge queue
 
 ## Setup
 
@@ -30,9 +30,9 @@ reveal --version
 | `pre-commit` | `cargo fmt --all -- --check` only (fast) |
 | `pre-push` | Affected **clippy + nextest** vs `origin/main` via [`scripts/affected-crates.sh`](scripts/affected-crates.sh); full workspace when the diff touches `Cargo.toml` / `Cargo.lock`, toolchain files, `.github/`, `examples/`, or shared test fixtures |
 
-CI uses the same selection on **pull requests** and **pushes to `main`** (affected crates). **Full workspace** runs on `merge_group`, **release tags / release PRs**, **workflow_dispatch**, and **daily schedule** (skipped when `main` has no new commits since the last successful scheduled run). Required check: **`ci-ok`**.
+CI uses the same selection on **pull requests**, **pushes to `main`**, and **version tags** (affected crates; global paths still force full). **Full workspace** runs on `merge_group`, **workflow_dispatch** (default), and **daily schedule** when `main` has advanced since the last successful scheduled run (release merges count — full macOS/MSRV coverage lands on the next daily, not on the tag push). Required check: **`ci-ok`**.
 
-**Tradeoff:** PRs run **affected** tests on Ubuntu and **check+clippy only** on macOS / MSRV (no macOS `nextest` on PRs). macOS and MSRV **full `nextest`** run on scheduled / merge-queue / release pipelines so cross-OS and MSRV behavior stays covered on trunk.
+**Tradeoff:** PR/tag/main pushes run **affected** tests on Ubuntu and **check+clippy only** on macOS / MSRV. macOS and MSRV **full `nextest`** run on the daily full job (when `main` moved) and merge queue.
 
 Alternatively:
 

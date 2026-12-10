@@ -96,27 +96,14 @@ jobs:
             fi
             ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full HEAD HEAD
             echo "run_label=daily-full" >> "$GITHUB_OUTPUT"
+            echo "Daily full: main at $CURRENT (was $LAST at last successful schedule; includes release merges)"
             exit 0
           fi
 
           if [[ "$EVENT" == "push" && "${{ github.ref }}" == refs/tags/v* ]]; then
-            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full HEAD HEAD
-            echo "run_label=release-tag-full" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          RELEASE_PR=false
-          if [[ "$EVENT" == "pull_request" ]]; then
-            head="${{ github.head_ref }}"
-            if [[ "$head" == release/* ]] || [[ "$head" == cursor/*release* ]]; then
-              RELEASE_PR=true
-            fi
-          fi
-
-          if $RELEASE_PR; then
-            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" --force-full \
-              "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
-            echo "run_label=release-pr-full" >> "$GITHUB_OUTPUT"
+            ./scripts/affected-crates.sh --github-output "$GITHUB_OUTPUT" \
+              "${{ github.event.before }}" "${{ github.sha }}"
+            echo "run_label=push-tag-affected-or-full" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 

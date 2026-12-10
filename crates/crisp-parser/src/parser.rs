@@ -924,6 +924,9 @@ impl Parser {
 
     fn parse_comparison(&mut self) -> Result<Expr, ParseError> {
         let mut left = self.parse_concat()?;
+        if is_control_expr(&left.kind) {
+            return Ok(left);
+        }
         while matches!(
             self.peek_kind(),
             TokenKind::Lt | TokenKind::Le | TokenKind::Gt | TokenKind::Ge
@@ -955,6 +958,9 @@ impl Parser {
 
     fn parse_additive(&mut self) -> Result<Expr, ParseError> {
         let mut left = self.parse_multiplicative()?;
+        if is_control_expr(&left.kind) {
+            return Ok(left);
+        }
         loop {
             let op = match self.peek_kind() {
                 TokenKind::Plus => BinaryOp::Add,
@@ -978,6 +984,9 @@ impl Parser {
 
     fn parse_multiplicative(&mut self) -> Result<Expr, ParseError> {
         let mut left = self.parse_power()?;
+        if is_control_expr(&left.kind) {
+            return Ok(left);
+        }
         loop {
             let op = match self.peek_kind() {
                 TokenKind::Star => BinaryOp::Mul,
@@ -1844,6 +1853,9 @@ match (Name { field: value }) { ... }",
         F: FnMut(&mut Self) -> Result<Expr, ParseError>,
     {
         let mut left = next(self)?;
+        if is_control_expr(&left.kind) {
+            return Ok(left);
+        }
         while self.check(tok.clone()) {
             self.advance();
             let right = next(self)?;

@@ -1,0 +1,7 @@
+Crisp v1.11.2 fixes early return inside loops: return now leaves the function, so a search can stop at the first match instead of relying on break.
+
+The compiler also stops parsing `for { ... } -1` as subtraction, so fallback tails after loops work as intended.
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.11.2
+
+#Crisp #ProgrammingLanguages

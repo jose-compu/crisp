@@ -15,6 +15,7 @@ pub fn unify(ctx: &mut InferContext, t1: &Ty, t2: &Ty) -> Result<(), UnifyError>
     let t1 = ctx.apply(t1);
     let t2 = ctx.apply(t2);
     match (&t1, &t2) {
+        (Ty::Never, _) | (_, Ty::Never) => Ok(()),
         (Ty::Var(v1), Ty::Var(v2)) if v1 == v2 => Ok(()),
         (Ty::Var(v), other) | (other, Ty::Var(v)) => {
             if occurs(*v, other, &ctx.subst) {

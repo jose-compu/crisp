@@ -1,0 +1,63 @@
+-- early_return — return leaves the function inside loops (spec §6.4, #182)
+
+find_first(xs, target) = {
+    for x in xs {
+        if x == target then return x
+    }
+    -1
+}
+
+find_while(xs, target) = {
+    i mut:= 0
+    n := len(xs)
+    while i < n {
+        if xs[i] == target then return xs[i]
+        i = i + 1
+    }
+    -1
+}
+
+find_loop(xs, target) = {
+    i mut:= 0
+    loop {
+        if i >= len(xs) then break
+        if xs[i] == target then return xs[i]
+        i = i + 1
+    }
+    -1
+}
+
+find_nested(xs, target) = {
+    for row in xs {
+        for x in row {
+            if x == target then return x
+        }
+    }
+    -1
+}
+
+test "return from for" = {
+    xs := [1, 2, 7, 9]
+    assert_eq(find_first(xs, 7), 7)
+    assert_eq(find_first(xs, 0), -1)
+}
+
+test "return from while" = {
+    xs := [3, 4, 5]
+    assert_eq(find_while(xs, 4), 4)
+}
+
+test "return from loop" = {
+    xs := [10, 20, 30]
+    assert_eq(find_loop(xs, 20), 20)
+}
+
+test "nested loop return" = {
+    grid := [[1, 2], [3, 9]]
+    assert_eq(find_nested(grid, 9), 9)
+}
+
+pub main() = {
+    xs := [1, 2, 7]
+    print(find_first(xs, 7))
+}

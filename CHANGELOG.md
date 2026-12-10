@@ -9,6 +9,17 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.11.2] — 2026-12-10
+
+### Fixed
+
+- Early `return` inside `while` / `for` / `loop` lowers to Rust `return` and exits the **enclosing function** (a lambda’s `return` exits the lambda), including fallible `return Ok(…)`. No longer dropped as `Unit` ([#182](https://github.com/jose-compu/crisp/issues/182)). See `examples/early_return`.
+- Parser: `for x in xs { … } -expr` keeps `-expr` as the block tail, not a postfix call on the `for` ([#182](https://github.com/jose-compu/crisp/issues/182)).
+
+### Changed
+
+- ROADMAP / docs: note [**lacan-scan**](https://github.com/jose-compu/lacan-scan) `lacan_shim` porting ([#194](https://github.com/jose-compu/crisp/issues/194)) needs loop `return` for faithful “first match wins” walkers ([#182](https://github.com/jose-compu/crisp/issues/182#issuecomment-7332031552)).
+
 ## [1.11.1] — 2026-11-06
 
 ### Fixed
@@ -290,7 +301,8 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 Scaffold through ownership, regions, and error passes. See [ROADMAP.md](ROADMAP.md) for the full milestone history.
 
-[Unreleased]: https://github.com/jose-compu/crisp/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/jose-compu/crisp/compare/v1.11.2...HEAD
+[1.11.2]: https://github.com/jose-compu/crisp/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/jose-compu/crisp/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/jose-compu/crisp/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/jose-compu/crisp/compare/v1.9.0...v1.10.0

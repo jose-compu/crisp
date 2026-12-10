@@ -1,0 +1,7 @@
+Crisp v1.11.3 does not change the compiler; it speeds up the pipeline that guards every change.
+
+We added rust-cache, cargo nextest, a shared build before clippy and tests, PR concurrency with cancel-in-progress, and a single ci-ok required gate. On a typical PR the Ubuntu wall for clippy plus the full suite was about three and a half minutes before; warm-cache runs on this branch are materially shorter in practice (see the PR timing table).
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.11.3
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

@@ -9,6 +9,12 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.11.3] — 2026-12-10
+
+### Changed
+
+- **CI:** `Swatinem/rust-cache`, `cargo nextest`, one `cargo build` per OS job before clippy + tests, PR concurrency with cancel-in-progress, single required aggregate job `ci-ok`, `merge_group` + full suite on `main`. Ubuntu suite wall ~3.5m (baseline); MSRV job runs `check` + clippy on every PR and full `nextest` on `main` / merge queue only (MSRV coverage unchanged on trunk).
+
 ## [1.11.2] — 2026-12-10
 
 ### Fixed
@@ -301,7 +307,8 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 Scaffold through ownership, regions, and error passes. See [ROADMAP.md](ROADMAP.md) for the full milestone history.
 
-[Unreleased]: https://github.com/jose-compu/crisp/compare/v1.11.2...HEAD
+[Unreleased]: https://github.com/jose-compu/crisp/compare/v1.11.3...HEAD
+[1.11.3]: https://github.com/jose-compu/crisp/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/jose-compu/crisp/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/jose-compu/crisp/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/jose-compu/crisp/compare/v1.10.0...v1.11.0

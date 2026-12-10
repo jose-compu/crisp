@@ -2,8 +2,6 @@
 """Render LinkedIn release banner from assets/banners/banner-fields-vX.Y.Z.txt."""
 from __future__ import annotations
 
-import re
-import textwrap
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -17,6 +15,8 @@ BG = "#F4F4F4"
 INK = "#111111"
 MUTED = "#4A4A4A"
 FOOT = "#6A6A6A"
+
+WORDMARK = "Crisp Programming Language"
 
 FONT_CANDIDATES_BOLD = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
@@ -105,6 +105,31 @@ def fit_font(
     return font, wrap(draw, text, font, width)[:max_lines]
 
 
+def benefit_lines(
+    draw: ImageDraw.ImageDraw,
+    benefits: list[str],
+    font: ImageFont.FreeTypeFont,
+    tw: int,
+) -> list[str]:
+    out: list[str] = []
+    for b in benefits:
+        if not b:
+            continue
+        out.extend(wrap(draw, f"• {b}", font, tw))
+    return out
+
+
+def body_height(
+    headline_lines: list[str],
+    head_font: ImageFont.FreeTypeFont,
+    ben_lines: list[str],
+    ben_font: ImageFont.FreeTypeFont,
+) -> int:
+    h = len(headline_lines) * (head_font.size + 10)
+    h += len(ben_lines) * (ben_font.size + 10)
+    return h
+
+
 def main() -> None:
     import sys
 
@@ -115,6 +140,8 @@ def main() -> None:
     if not fields_path.is_file():
         raise SystemExit(f"missing {fields_path}")
     f = parse_fields(fields_path)
+    tagline = f["tagline"].strip() or f"{WORDMARK} · {ver}"
+
     img = Image.new("RGB", (W, H), BG)
     draw = ImageDraw.Draw(img)
     logo = Image.open(LOGO).convert("RGB")
@@ -123,33 +150,67 @@ def main() -> None:
     logo = logo.resize((lw, lh), Image.Resampling.LANCZOS)
     img.paste(logo, (48, (H - lh) // 2))
 
-    tx0, ty0 = 48 + lw + 56, 72
+    tx0, ty0 = 48 + lw + 56, 52
     tw = W - tx0 - 56
+    footer_top = H - 78
 
-    wordmark = load_font(FONT_CANDIDATES_BOLD, 34)
-    draw.text((tx0, ty0), "Crisp", fill=INK, font=wordmark)
-    ver_font = load_font(FONT_CANDIDATES_BOLD, 52)
-    draw.text((tx0, ty0 + 44), ver, fill=INK, font=ver_font)
-    draw.line((tx0, ty0 + 112, tx0 + tw, ty0 + 112), fill=INK, width=2)
+    wm_font, wm_lines = fit_font(draw, WORDMARK, FONT_CANDIDATES_BOLD, tw, 30, 18, 2)
+    y = ty0
+    for ln in wm_lines:
+        draw.text((tx0, y), ln, fill=INK, font=wm_font)
+        y += wm_font.size + 4
+    y += 6
+    ver_font = load_font(FONT_CANDIDATES_BOLD, 50)
+    draw.text((tx0, y), ver, fill=INK, font=ver_font)
+    y += ver_font.size + 12
+    draw.line((tx0, y, tx0 + tw, y), fill=INK, width=2)
+    y += 18
+    body_top = y
 
-    head_font, head_lines = fit_font(draw, f["headline"], FONT_CANDIDATES_BOLD, tw, 40, 22, 2)
-    y = ty0 + 130
+    benefits = [f["benefit1"], f["benefit2"], f["benefit3"]]
+    head_max, head_min = 52, 26
+    ben_max, ben_min = 36, 22
+
+    head_font = load_font(FONT_CANDIDATES_BOLD, head_min)
+    head_lines: list[str] = []
+    ben_font = load_font(FONT_CANDIDATES_REG, ben_min)
+    ben_lines: list[str] = []
+
+    for ben_size in range(ben_max, ben_min - 1, -2):
+        for head_size in range(head_max, head_min - 1, -2):
+            hf = load_font(FONT_CANDIDATES_BOLD, head_size)
+            hl = wrap(draw, f["headline"], hf, tw)
+            if len(hl) > 2:
+                continue
+            bf = load_font(FONT_CANDIDATES_REG, ben_size)
+            bl = benefit_lines(draw, benefits, bf, tw)
+            if body_height(hl, hf, bl, bf) <= footer_top - body_top:
+                head_font, head_lines = hf, hl
+                ben_font, ben_lines = bf, bl
+                break
+        if head_lines:
+            break
+
+    if not head_lines:
+        head_font, head_lines = fit_font(draw, f["headline"], FONT_CANDIDATES_BOLD, tw, head_max, head_min, 2)
+        ben_font = load_font(FONT_CANDIDATES_REG, ben_min)
+        ben_lines = benefit_lines(draw, benefits, ben_font, tw)
+
     for ln in head_lines:
         draw.text((tx0, y), ln, fill=INK, font=head_font)
-        y += head_font.size + 8
+        y += head_font.size + 10
+    y += 4
+    for ln in ben_lines:
+        draw.text((tx0, y), ln, fill=MUTED, font=ben_font)
+        y += ben_font.size + 10
 
-    ben_font = load_font(FONT_CANDIDATES_REG, 26)
-    for key in ("benefit1", "benefit2", "benefit3"):
-        txt = f["key"] if False else f[key]
-        if not txt:
-            continue
-        for ln in wrap(draw, f"• {txt}", ben_font, tw):
-            draw.text((tx0, y), ln, fill=MUTED, font=ben_font)
-            y += ben_font.size + 6
-
-    tag_font = load_font(FONT_CANDIDATES_REG, 22)
-    draw.text((tx0, H - 72), f["tagline"], fill=FOOT, font=tag_font)
-    draw.text((tx0, H - 42), "https://crisp-lang.org/", fill=FOOT, font=tag_font)
+    tag_font, tag_lines = fit_font(draw, tagline, FONT_CANDIDATES_REG, tw, 22, 16, 2)
+    url_font = load_font(FONT_CANDIDATES_REG, 20)
+    ty = footer_top
+    for ln in tag_lines:
+        draw.text((tx0, ty), ln, fill=FOOT, font=tag_font)
+        ty += tag_font.size + 4
+    draw.text((tx0, ty + 2), "https://crisp-lang.org/", fill=FOOT, font=url_font)
 
     out = BANNERS / f"linkedin-{ver}.png"
     img.save(out, format="PNG")

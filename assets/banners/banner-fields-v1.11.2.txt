@@ -2,4 +2,4 @@ headline: Early return inside loops now leaves the function
 benefit1: return inside a while, for, or loop exits the enclosing function
 benefit2: search helpers can stop at the first match instead of break-only
 benefit3: the spec find example typechecks and emits correctly
-tagline: Crisp v1.11.2
+tagline: Crisp Programming Language · v1.11.2

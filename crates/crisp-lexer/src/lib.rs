@@ -1,4 +1,5 @@
 //! Lexical analysis for `.crp` sources (spec §2).
+//! CI timing probe: single-crate affected run (no workflow edits in this PR).
 
 mod lexer;
 mod token;

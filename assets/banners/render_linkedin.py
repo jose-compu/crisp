@@ -105,29 +105,53 @@ def fit_font(
     return font, wrap(draw, text, font, width)[:max_lines]
 
 
-def benefit_lines(
+def benefit_blocks(
     draw: ImageDraw.ImageDraw,
     benefits: list[str],
     font: ImageFont.FreeTypeFont,
     tw: int,
-) -> list[str]:
-    out: list[str] = []
+) -> list[list[str]]:
+    hang = draw.textlength("• ", font=font)
+    body_w = max(1, int(tw - hang))
+    blocks: list[list[str]] = []
     for b in benefits:
         if not b:
             continue
-        out.extend(wrap(draw, f"• {b}", font, tw))
-    return out
+        blocks.append(wrap(draw, b, font, body_w))
+    return blocks
+
+
+def blocks_line_count(blocks: list[list[str]]) -> int:
+    return sum(len(b) for b in blocks)
 
 
 def body_height(
     headline_lines: list[str],
     head_font: ImageFont.FreeTypeFont,
-    ben_lines: list[str],
+    ben_blocks: list[list[str]],
     ben_font: ImageFont.FreeTypeFont,
 ) -> int:
     h = len(headline_lines) * (head_font.size + 10)
-    h += len(ben_lines) * (ben_font.size + 10)
+    h += blocks_line_count(ben_blocks) * (ben_font.size + 10)
     return h
+
+
+def draw_benefit_blocks(
+    draw: ImageDraw.ImageDraw,
+    tx0: int,
+    y: int,
+    blocks: list[list[str]],
+    font: ImageFont.FreeTypeFont,
+) -> int:
+    hang = draw.textlength("• ", font=font)
+    for block in blocks:
+        for i, ln in enumerate(block):
+            if i == 0:
+                draw.text((tx0, y), f"• {ln}", fill=MUTED, font=font)
+            else:
+                draw.text((tx0 + hang, y), ln, fill=MUTED, font=font)
+            y += font.size + 10
+    return y
 
 
 def main() -> None:
@@ -154,13 +178,15 @@ def main() -> None:
     tw = W - tx0 - 56
     footer_top = H - 78
 
-    wm_font, wm_lines = fit_font(draw, WORDMARK, FONT_CANDIDATES_BOLD, tw, 30, 18, 2)
+    ver_font = load_font(FONT_CANDIDATES_BOLD, 50)
+    wm_font, wm_lines = fit_font(draw, WORDMARK, FONT_CANDIDATES_BOLD, tw, 56, 44, 2)
+    if wm_font.size < ver_font.size:
+        wm_font, wm_lines = fit_font(draw, WORDMARK, FONT_CANDIDATES_BOLD, tw, 56, ver_font.size, 2)
     y = ty0
     for ln in wm_lines:
         draw.text((tx0, y), ln, fill=INK, font=wm_font)
         y += wm_font.size + 4
-    y += 6
-    ver_font = load_font(FONT_CANDIDATES_BOLD, 50)
+    y += 4
     draw.text((tx0, y), ver, fill=INK, font=ver_font)
     y += ver_font.size + 12
     draw.line((tx0, y, tx0 + tw, y), fill=INK, width=2)
@@ -174,7 +200,7 @@ def main() -> None:
     head_font = load_font(FONT_CANDIDATES_BOLD, head_min)
     head_lines: list[str] = []
     ben_font = load_font(FONT_CANDIDATES_REG, ben_min)
-    ben_lines: list[str] = []
+    ben_blocks: list[list[str]] = []
 
     for ben_size in range(ben_max, ben_min - 1, -2):
         for head_size in range(head_max, head_min - 1, -2):
@@ -183,10 +209,10 @@ def main() -> None:
             if len(hl) > 2:
                 continue
             bf = load_font(FONT_CANDIDATES_REG, ben_size)
-            bl = benefit_lines(draw, benefits, bf, tw)
+            bl = benefit_blocks(draw, benefits, bf, tw)
             if body_height(hl, hf, bl, bf) <= footer_top - body_top:
                 head_font, head_lines = hf, hl
-                ben_font, ben_lines = bf, bl
+                ben_font, ben_blocks = bf, bl
                 break
         if head_lines:
             break
@@ -194,15 +220,13 @@ def main() -> None:
     if not head_lines:
         head_font, head_lines = fit_font(draw, f["headline"], FONT_CANDIDATES_BOLD, tw, head_max, head_min, 2)
         ben_font = load_font(FONT_CANDIDATES_REG, ben_min)
-        ben_lines = benefit_lines(draw, benefits, ben_font, tw)
+        ben_blocks = benefit_blocks(draw, benefits, ben_font, tw)
 
     for ln in head_lines:
         draw.text((tx0, y), ln, fill=INK, font=head_font)
         y += head_font.size + 10
     y += 4
-    for ln in ben_lines:
-        draw.text((tx0, y), ln, fill=MUTED, font=ben_font)
-        y += ben_font.size + 10
+    y = draw_benefit_blocks(draw, tx0, y, ben_blocks, ben_font)
 
     tag_font, tag_lines = fit_font(draw, tagline, FONT_CANDIDATES_REG, tw, 22, 16, 2)
     url_font = load_font(FONT_CANDIDATES_REG, 20)

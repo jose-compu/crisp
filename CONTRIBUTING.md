@@ -6,14 +6,14 @@ Thank you for contributing. Crisp is a **Rust-hosted bootstrap** compiler that t
 
 - Rust **1.85+** (MSRV in `[workspace.package] rust-version`; local default via `rust-toolchain.toml` → stable)
 - `cargo`, `rustc`, and preferably `rustfmt` / `clippy` on `PATH`
-- CI: Ubuntu + macOS on stable, plus an Ubuntu **MSRV 1.85** job (`.github/workflows/ci.yml`)
+- CI: [`ci-ok`](.github/workflows/ci.yml) — affected crates on PRs / `main` pushes; full suite on schedule (if `main` moved), merge queue, releases
 
 ## Setup
 
 ```bash
 git clone https://github.com/jose-compu/crisp.git
 cd crisp
-./scripts/install-git-hooks.sh   # pre-commit / pre-push: cargo fmt --check
+./scripts/install-hooks.sh   # optional: core.hooksPath=.githooks
 cargo build --release -p crisp-lang
 # binaries: target/release/crisp and target/release/reveal
 export PATH="$PWD/target/release:$PATH"
@@ -23,7 +23,16 @@ reveal --version
 
 `crisp` builds/runs Crisp crates. `reveal` prints what inference decided (types, ownership, emitted Rust, …). Beginner guide: [QUICKSTART §10](QUICKSTART.md#10-inspect-what-the-compiler-inferred-reveal).
 
-Git hooks live in [`.githooks/`](.githooks/) (`core.hooksPath`). They mirror CI: `cargo fmt --all -- --check`.
+**Optional git hooks** ([`.githooks/`](.githooks/), installed via `scripts/install-hooks.sh` → `core.hooksPath`):
+
+| Hook | Runs |
+|------|------|
+| `pre-commit` | `cargo fmt --all -- --check` only (fast) |
+| `pre-push` | Affected **clippy + nextest** vs `origin/main` via [`scripts/affected-crates.sh`](scripts/affected-crates.sh); full workspace when the diff touches `Cargo.toml` / `Cargo.lock`, toolchain files, `.github/`, `examples/`, or shared test fixtures |
+
+CI uses the same selection on **pull requests** and **pushes to `main`** (affected crates). **Full workspace** runs on `merge_group`, **release tags / release PRs**, **workflow_dispatch**, and **daily schedule** (skipped when `main` has no new commits since the last successful scheduled run). Required check: **`ci-ok`**.
+
+**Tradeoff:** PRs run **affected** tests on Ubuntu and **check+clippy only** on macOS / MSRV (no macOS `nextest` on PRs). macOS and MSRV **full `nextest`** run on scheduled / merge-queue / release pipelines so cross-OS and MSRV behavior stays covered on trunk.
 
 Alternatively:
 

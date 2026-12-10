@@ -49,13 +49,7 @@ jobs:
 
       - name: Verify workspace version matches tag
         run: |
-          WS="$(
-            python3 - <<'PY'
-            import tomllib
-            with open("Cargo.toml", "rb") as f:
-                print(tomllib.load(f)["workspace"]["package"]["version"])
-            PY
-          )"
+          WS="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')"
           if [[ "$WS" != "${{ steps.tag.outputs.version }}" ]]; then
             echo "Cargo.toml workspace version is $WS but tag is ${{ steps.tag.outputs.tag }}"
             exit 1

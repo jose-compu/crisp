@@ -1,6 +1,6 @@
 Crisp v1.11.3 does not change the compiler; it speeds up the pipeline that guards every change.
 
-We added rust-cache, cargo nextest, a shared build before clippy and tests, PR concurrency with cancel-in-progress, and a single ci-ok required gate. On a typical PR the Ubuntu wall for clippy plus the full suite was about three and a half minutes before; warm-cache runs on this branch are materially shorter in practice (see the PR timing table).
+We added rust-cache, cargo nextest, a shared build before clippy and tests, PR concurrency with cancel-in-progress, and a single ci-ok required gate. Measured on GitHub Actions: a typical full-workspace PR was about 7m21s wall before v1.11.3 (run 48582933182: ubuntu 3m27s, macos 7m11s). v1.11.3 on main with warm cache was about 6m09s critical path (run 48587801089). With affected crate selection (#198), a one-crate PR (`-p crisp-lexer`) finished in 1m10s workflow wall, about 55s critical path (run 48593676998: ubuntu 17s, macos 36s).
 
 Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.11.3
 

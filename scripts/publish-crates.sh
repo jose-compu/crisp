@@ -264,8 +264,11 @@ publish_with_retry() {
 }
 
 if [[ "$EXECUTE" -eq 1 ]]; then
-  if [[ ! -f "${CARGO_HOME:-$HOME/.cargo}/credentials.toml" && ! -f "${CARGO_HOME:-$HOME/.cargo}/credentials" ]]; then
-    echo "error: no cargo credentials; run: cargo login" >&2
+  cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+  if [[ -n "${CARGO_REGISTRY_TOKEN:-}" ]]; then
+    cargo login --registry crates-io "${CARGO_REGISTRY_TOKEN}"
+  elif [[ ! -f "$cargo_home/credentials.toml" && ! -f "$cargo_home/credentials" ]]; then
+    echo "error: no cargo credentials; set CARGO_REGISTRY_TOKEN or run: cargo login" >&2
     exit 1
   fi
   echo "==> PUBLISHING to crates.io (${#CRATES[@]} packages @ ${VERSION})"

@@ -124,10 +124,7 @@ fn all_examples_emit() {
         );
         let cargo = std::fs::read_to_string(out.out_dir.join("Cargo.toml")).unwrap();
         let manifest = read_manifest(&root).unwrap();
-        assert!(cargo.contains(&format!(
-            "name = \"{}\"",
-            manifest.cargo_package_name()
-        )));
+        assert!(cargo.contains(&format!("name = \"{}\"", manifest.cargo_package_name())));
     }
 }
 

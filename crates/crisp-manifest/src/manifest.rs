@@ -13,11 +13,17 @@ pub enum ManifestError {
     Parse(#[from] toml::de::Error),
     #[error("missing [package] section in crisp.toml")]
     MissingPackage,
+    #[error("[package].cargo_name must be a non-empty string")]
+    EmptyCargoName,
+    #[error("[package].cargo_name must be a string")]
+    InvalidCargoNameType,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrateManifest {
     pub name: String,
+    /// Optional Cargo `[package].name` for `target/rust/Cargo.toml` only (spec §18.2).
+    pub cargo_name: Option<String>,
     pub version: String,
     pub edition: String,
     pub build: BuildSection,
@@ -44,6 +50,11 @@ pub enum DependencySpec {
 }
 
 impl CrateManifest {
+    /// Name written to emitted `target/rust/Cargo.toml` `[package].name`.
+    pub fn cargo_package_name(&self) -> &str {
+        self.cargo_name.as_deref().unwrap_or(&self.name)
+    }
+
     pub fn rust_edition(&self) -> String {
         map_rust_edition(&self.edition)
     }
@@ -82,6 +93,17 @@ pub fn parse_manifest_str(raw: &str) -> Result<CrateManifest, ManifestError> {
         .unwrap_or("2026")
         .to_string();
 
+    let cargo_name = match package.get("cargo_name") {
+        None => None,
+        Some(v) => {
+            let s = v.as_str().ok_or(ManifestError::InvalidCargoNameType)?;
+            if s.is_empty() {
+                return Err(ManifestError::EmptyCargoName);
+            }
+            Some(s.to_string())
+        }
+    };
+
     let build = table
         .get("build")
         .and_then(|v| v.as_table())
@@ -96,6 +118,7 @@ pub fn parse_manifest_str(raw: &str) -> Result<CrateManifest, ManifestError> {
 
     Ok(CrateManifest {
         name,
+        cargo_name,
         version,
         edition,
         build,
@@ -232,4 +255,67 @@ local_core = { path = "../local_core" }
     }
 
     use std::path::PathBuf;
+
+    #[test]
+    fn parse_cargo_name() {
+        let m = parse_manifest_str(
+            r#"
+[package]
+name = "foo"
+cargo_name = "foo-cli"
+version = "0.1.0"
+edition = "2026"
+"#,
+        )
+        .expect("parse");
+        assert_eq!(m.name, "foo");
+        assert_eq!(m.cargo_name.as_deref(), Some("foo-cli"));
+        assert_eq!(m.cargo_package_name(), "foo-cli");
+    }
+
+    #[test]
+    fn cargo_name_omitted_matches_name() {
+        let m = parse_manifest_str(
+            r#"
+[package]
+name = "foo"
+version = "0.1.0"
+"#,
+        )
+        .expect("parse");
+        assert!(m.cargo_name.is_none());
+        assert_eq!(m.cargo_package_name(), "foo");
+    }
+
+    #[test]
+    fn reject_empty_cargo_name() {
+        let err = parse_manifest_str(
+            r#"
+[package]
+name = "foo"
+cargo_name = ""
+"#,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ManifestError::EmptyCargoName));
+    }
+
+    #[test]
+    fn reject_non_string_cargo_name() {
+        let err = parse_manifest_str(
+            r#"
+[package]
+name = "foo"
+cargo_name = 1
+"#,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ManifestError::InvalidCargoNameType));
+    }
+
+    #[test]
+    fn missing_package_section() {
+        let err = parse_manifest_str("[build]\ntarget = \"rust\"\n").unwrap_err();
+        assert!(matches!(err, ManifestError::MissingPackage));
+    }
 }

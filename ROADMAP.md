@@ -313,7 +313,7 @@ Not committed to dates; tracked for direction only.
 
 **v1.5.0** is the first public release track. Flip visibility when ready ([#58](https://github.com/jose-compu/crisp/issues/58)).
 
-Current compiler: **v1.11.3**. Active milestones:
+Current compiler: **v1.12.0**. Active milestones:
 
 | Milestone | Semver | Focus | Board |
 |-----------|--------|--------|-------|
@@ -333,7 +333,7 @@ Current compiler: **v1.11.3**. Active milestones:
 | **v1.11.1** | patch | Prelude `use` shadows OS names (`path_is_file`, …) instead of E0038 (shipped) | label `release:v1.11.1` · [#173](https://github.com/jose-compu/crisp/issues/173) |
 | **v1.11.2** | patch | Early `return` inside loops; parser control-expression / unary `-` fix (shipped) | label `release:v1.11.2` · [#182](https://github.com/jose-compu/crisp/issues/182) |
 | **v1.11.3** | patch | Faster CI: `rust-cache`, `cargo nextest`, `ci-ok` gate (shipped) | label `release:v1.11.3` |
-| **v1.12.0** | minor | `crisp.toml` optional `cargo_name` for emitted Cargo package name | label `release:v1.12.0` · [#177](https://github.com/jose-compu/crisp/issues/177) |
+| **v1.12.0** | minor | `crisp.toml` optional `cargo_name` for emitted Cargo package name (shipped) | label `release:v1.12.0` · [#177](https://github.com/jose-compu/crisp/issues/177) |
 | **v2.0.0** | major | Compiler-as-library + self-hosting (Phase 2) | [milestone](https://github.com/jose-compu/crisp/milestone/4) |
 
 | Priority | Theme | Examples |
@@ -341,7 +341,7 @@ Current compiler: **v1.11.3**. Active milestones:
 | **P0** | Public flip | [#58](https://github.com/jose-compu/crisp/issues/58) |
 | **P1** | Trait bounds / `dyn` polish | [#59](https://github.com/jose-compu/crisp/issues/59) (defaults + method-set E0092 + `dyn` E0091 in v1.10.0; generic trait bounds remain) |
 | **P2** | Marketplace listing, channels / self-hosting | [#57](https://github.com/jose-compu/crisp/issues/57) (VSIX script landed), [#38](https://github.com/jose-compu/crisp/issues/38), [#30](https://github.com/jose-compu/crisp/issues/30)–[#32](https://github.com/jose-compu/crisp/issues/32) |
-| **P1** | crates.io publish (v1.11.3) | [#66](https://github.com/jose-compu/crisp/issues/66) ([CRATES_IO.md](docs/CRATES_IO.md)) |
+| **P1** | crates.io publish (v1.12.0) | [#66](https://github.com/jose-compu/crisp/issues/66) ([CRATES_IO.md](docs/CRATES_IO.md)) |
 | **P2** | v1.7 language: first-class closures | [#72](https://github.com/jose-compu/crisp/issues/72) (shipped in v1.7.0) |
 
 Filter: [issues with `epic:publication`](https://github.com/jose-compu/crisp/issues?q=is%3Aissue+is%3Aopen+label%3Aepic%3Apublication).
@@ -356,6 +356,10 @@ Filter: [issues with `epic:publication`](https://github.com/jose-compu/crisp/iss
 
 - [x] **Early `return` in loops** — `return` inside `while` / `for` / `loop` leaves the enclosing function (spec §6.4), not only the loop ([#182](https://github.com/jose-compu/crisp/issues/182))
 - [x] **Unary `-` after control expressions** — parser stops binding `-` to the tail of `if` / `match` / `while` / etc., so fallback tails like `else -1` and similar forms parse correctly
+
+### Shipped — v1.12.0 (`cargo_name`)
+
+- [x] **`cargo_name`** — optional manifest key sets only emitted Cargo `[package].name`; Crisp `name` and bin/lib names unchanged ([#177](https://github.com/jose-compu/crisp/issues/177))
 
 ## lacan-scan Crispification
 
@@ -472,4 +476,4 @@ Prefer implicit binders (`id(x: T)`, `type Pair = { left: A, right: B }`). `<>` 
 
 ---
 
-*Last updated: 2026-12-10 — v1.11.3 shipped; lacan-scan Crispification track.*
+*Last updated: 2026-12-12 — v1.12.0 shipped; lacan-scan Crispification track.*

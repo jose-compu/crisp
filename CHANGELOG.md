@@ -9,6 +9,16 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.12.0] — 2026-12-12
+
+### Added
+
+- Optional `[package] cargo_name` in `crisp.toml`: emitted `target/rust/Cargo.toml` `[package].name` uses `cargo_name` when set; Crisp project `name`, `crisp.lock`, CIR, `[[bin]]` / `[lib]`, and `use {crate}::*` paths stay on `name`. Empty string rejected at manifest parse ([#177](https://github.com/jose-compu/crisp/issues/177)). See `examples/cargo_name`.
+
+### Changed
+
+- **CI:** PR jobs use affected-crate selection via `scripts/affected-crates.sh` with global-path fallback; scheduled / merge-queue / maintainer full dispatch keep full `nextest`; opt-in hooks and daily full on `main` ([#198](https://github.com/jose-compu/crisp/issues/198), [#199](https://github.com/jose-compu/crisp/issues/199)).
+
 ## [1.11.3] — 2026-12-10
 
 ### Changed
@@ -307,7 +317,8 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 Scaffold through ownership, regions, and error passes. See [ROADMAP.md](ROADMAP.md) for the full milestone history.
 
-[Unreleased]: https://github.com/jose-compu/crisp/compare/v1.11.3...HEAD
+[Unreleased]: https://github.com/jose-compu/crisp/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/jose-compu/crisp/compare/v1.11.3...v1.12.0
 [1.11.3]: https://github.com/jose-compu/crisp/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/jose-compu/crisp/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/jose-compu/crisp/compare/v1.11.0...v1.11.1

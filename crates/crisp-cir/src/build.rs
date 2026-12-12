@@ -2535,6 +2535,13 @@ mod tests {
     }
 
     #[test]
+    fn cargo_name_does_not_change_cir_package_name() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/cargo_name");
+        let cir = CirBuilder::build_crate(&root).expect("build");
+        assert_eq!(cir.package_name, "foo");
+    }
+
+    #[test]
     fn build_fallible_marks_fallible_calls() {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/fallible");
         let cir = CirBuilder::build_crate(&root).expect("build");

@@ -1,0 +1,5 @@
+-- examples/cargo_name — optional cargo_name for emitted Cargo package only
+
+pub main() = {
+    print("foo")
+}

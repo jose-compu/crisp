@@ -146,7 +146,7 @@ name = "{name}"
 version = "{version}"
 edition = "{edition}"
 "#,
-        name = manifest.name,
+        name = manifest.cargo_package_name(),
         version = manifest.version,
         edition = manifest.rust_edition(),
     );

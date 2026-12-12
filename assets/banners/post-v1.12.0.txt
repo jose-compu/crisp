@@ -1,0 +1,11 @@
+Crisp v1.12.0 adds one manifest knob for crates.io collisions.
+
+`cargo_name` in `crisp.toml` changes only the emitted `target/rust/Cargo.toml` `[package].name`. Your Crisp `name`, `[[bin]]` and `[lib]` names, `crisp.lock`, and CIR package identity stay on `name`. Leave `cargo_name` out and emit matches v1.11.3.
+
+Example: `name = "foo"` with `cargo_name = "foo-cli"` builds and checks as before; the generated Cargo crate is `foo-cli` while the binary name remains `foo`. Empty `cargo_name = ""` is rejected at parse.
+
+Upgrade: `cargo install crisp-lang --locked`. No source changes required unless you want a distinct Cargo package name.
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.12.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

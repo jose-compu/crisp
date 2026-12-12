@@ -1473,6 +1473,9 @@ my_project/
 ```toml
 [package]
 name = "my_project"
+# Optional: Cargo package name in target/rust/Cargo.toml when name is taken on crates.io.
+# Crisp project identity (name, crisp.lock, [[bin]]/ [lib] names) stays on `name`.
+cargo_name = "my_project_cli"
 version = "0.1.0"
 edition = "2026"
 

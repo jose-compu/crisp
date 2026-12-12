@@ -24,6 +24,8 @@ Manual publish (maintainer machine) remains supported via `cargo login` and the 
 | **`crisp-lang`** | Bins **`crisp`** + **`reveal`**. Package names `crisp` / `crpc` / `crisp-cli` are taken on crates.io. |
 | `crisp-lsp` | Stdio LSP binary |
 
+Crisp application crates (your `crisp.toml` project, not the toolchain) may set optional `cargo_name` so the emitted `target/rust/Cargo.toml` uses a free crates.io name while the Crisp project `name`, `[[bin]]`, and `crisp.lock` stay unchanged ([#177](https://github.com/jose-compu/crisp/issues/177), `examples/cargo_name`).
+
 Install:
 
 ```bash
@@ -72,7 +74,7 @@ Already-published versions are skipped. After each upload the script polls crate
 
 ## Preconditions
 
-1. `[workspace.package] version` matches the release tag (e.g. **1.11.3** for tag `v1.11.3`). Internal `[workspace.dependencies]` entries must include matching `version = "…"` alongside `path` so publish can rewrite to crates.io.
+1. `[workspace.package] version` matches the release tag (e.g. **1.12.0** for tag `v1.12.0`). Internal `[workspace.dependencies]` entries must include matching `version = "…"` alongside `path` so publish can rewrite to crates.io.
 2. `cargo fmt` / `clippy -D warnings` / `cargo test --workspace` green.
 3. Each package has `description`, `license`, `repository` (inherited from workspace).
 4. Name availability: `crisp` / `crpc` / `crisp-cli` are **taken**; publish CLI as **`crisp-lang`** (bins `crisp` / `reveal`). Library `crisp-*` names checked available (2026-08-14). See [#68](https://github.com/jose-compu/crisp/issues/68).

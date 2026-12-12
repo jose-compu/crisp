@@ -1,0 +1,5 @@
+headline: Keep the Crisp project name when the Cargo package name is already taken
+benefit1: optional cargo_name sets only the emitted Cargo package name
+benefit2: leave it out and emit stays the same as v1.11.3
+benefit3: publish under a free crates.io name without hand-editing target/rust
+tagline: Crisp Programming Language · v1.12.0

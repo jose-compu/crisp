@@ -77,6 +77,7 @@ const EXAMPLES: &[&str] = &[
     "lib_root",
     "json_literals",
     "fixed_arrays",
+    "cargo_name",
 ];
 
 #[test]
@@ -123,7 +124,10 @@ fn all_examples_emit() {
         );
         let cargo = std::fs::read_to_string(out.out_dir.join("Cargo.toml")).unwrap();
         let manifest = read_manifest(&root).unwrap();
-        assert!(cargo.contains(&format!("name = \"{}\"", manifest.name)));
+        assert!(cargo.contains(&format!(
+            "name = \"{}\"",
+            manifest.cargo_package_name()
+        )));
     }
 }
 
@@ -249,6 +253,7 @@ fn runnable_examples_build_and_run() {
         "os_scalars",
         "json_literals",
         "fixed_arrays",
+        "cargo_name",
     ] {
         let root = example(name);
         eprintln!("build+run: {name}");
@@ -442,6 +447,7 @@ const BUILDABLE: &[&str] = &[
     "lib_root",
     "json_literals",
     "fixed_arrays",
+    "cargo_name",
 ];
 
 #[test]

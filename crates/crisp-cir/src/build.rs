@@ -2029,15 +2029,8 @@ fn lower_expr_raw(
                 fn_modules,
                 ctx,
             );
-            let elem_ty = vec_elem_cir_ty(
-                iter,
-                module,
-                locals,
-                typed,
-                fn_modules,
-                ctx.mono_subst,
-            )
-            .unwrap_or(CirTy::Int);
+            let elem_ty = vec_elem_cir_ty(iter, module, locals, typed, fn_modules, ctx.mono_subst)
+                .unwrap_or(CirTy::Int);
             if let PatKind::Ident(id) = &pat.kind {
                 for_locals.insert(id.name.clone(), elem_ty.clone());
             }

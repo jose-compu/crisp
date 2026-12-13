@@ -5,7 +5,7 @@ use crate::unify::{UnifyError, unify};
 use crate::warning::TypeWarning;
 use crisp_ast::Span;
 use crisp_ast::count_holes;
-use crisp_ast::expr::{BinaryOp, Block, Expr, ExprKind, FieldInit, Stmt, UnaryOp};
+use crisp_ast::expr::{BinaryOp, Block, Expr, ExprKind, FieldInit, Stmt, StringPart, UnaryOp};
 use crisp_ast::ident::Ident;
 use crisp_ast::is_hole_ident;
 use crisp_ast::item::{ExternBlock, FunctionDef, ImplBlock, Item, SourceFile, TypeBody};
@@ -95,6 +95,8 @@ pub enum TypeError {
     TraitImpl { message: String, span: Span },
     #[error("unification error: {message}")]
     UnifyAt { message: String, span: Span },
+    #[error("[E0095] cannot assign to constant `{name}`")]
+    ConstAssign { name: String, span: Span },
 }
 
 /// Inserted `int` → `float` (or explicit `as`) recorded for CIR / reveal (#112).
@@ -124,6 +126,10 @@ pub struct TypedCrate {
     pub expr_tys: HashMap<Span, Ty>,
     /// `extern rust crate { item(...) }` signatures (#116 / #153).
     pub rust_externs: Vec<RustExternSig>,
+    /// Module-level constants: `module::NAME` → type (#185).
+    pub consts: BTreeMap<String, Ty>,
+    /// Constants whose initializer is a plain literal (Rust `const`, not `LazyLock`, #185).
+    pub literal_consts: BTreeSet<String>,
 }
 
 /// Declared `extern rust` function used to type imported crate items (#116).
@@ -203,6 +209,11 @@ pub struct TypeChecker {
     current_module: String,
     /// Crisp `use path { name }` aliases for the module being checked (#146).
     imported: TypeEnv,
+    /// Module-level constants: `module::NAME` → type, in source order (#185).
+    consts: BTreeMap<String, Ty>,
+    literal_consts: BTreeSet<String>,
+    /// Local names in `imported` that are constants of another module (#185).
+    imported_consts: BTreeSet<String>,
 }
 
 impl TypeChecker {
@@ -222,6 +233,9 @@ impl TypeChecker {
         // sort after `main` (and same-module forward refs) are visible (#13).
         for node in graph.modules.values() {
             checker.collect_fn_stubs(&node.module_path, &node.ast)?;
+        }
+        for node in graph.modules.values() {
+            checker.collect_const_types(&node.module_path, &node.ast)?;
         }
         for node in graph.modules.values() {
             checker.check_module(&node.module_path, &node.ast)?;
@@ -244,6 +258,12 @@ impl TypeChecker {
             warnings: checker.warnings,
             expr_tys,
             rust_externs: checker.extern_rust.into_values().collect(),
+            consts: checker
+                .consts
+                .iter()
+                .map(|(k, t)| (k.clone(), checker.ctx.apply(t)))
+                .collect(),
+            literal_consts: checker.literal_consts,
         })
     }
 
@@ -275,6 +295,9 @@ impl TypeChecker {
             undeclared_rust: BTreeMap::new(),
             current_module: String::new(),
             imported: TypeEnv::new(),
+            consts: BTreeMap::new(),
+            literal_consts: BTreeSet::new(),
+            imported_consts: BTreeSet::new(),
         }
     }
 
@@ -691,6 +714,56 @@ impl TypeChecker {
         Ok(())
     }
 
+    /// Infer module constants in source order into the env as `module::NAME` (#185).
+    /// A later constant is not visible to an earlier initializer, so forward
+    /// references and cycles surface as unknown names.
+    fn collect_const_types(&mut self, module: &str, file: &SourceFile) -> Result<(), TypeError> {
+        let saved_mod = std::mem::replace(&mut self.current_module, module.to_string());
+        let (imports, imported_consts) = self.collect_crisp_imports(file);
+        let saved_imp = std::mem::replace(&mut self.imported, imports);
+        let saved_consts = std::mem::replace(&mut self.imported_consts, imported_consts);
+        let result = (|| {
+            for item in &file.items {
+                let Item::Const(c) = item else {
+                    continue;
+                };
+                self.fn_vec_tys.clear();
+                let mut local = self.env.clone();
+                local.extend(&self.imported);
+                let ty = self.infer_expr(&mut local, &c.value)?;
+                let ty = self.ctx.apply(&ty);
+                self.reject_uninferred_vec(&[])?;
+                let key = format!("{module}::{}", c.name.name);
+                self.env.insert(key.clone(), scheme(ty.clone()));
+                if is_literal_const(&c.value) {
+                    self.literal_consts.insert(key.clone());
+                }
+                self.consts.insert(key, ty);
+            }
+            Ok(())
+        })();
+        self.current_module = saved_mod;
+        self.imported = saved_imp;
+        self.imported_consts = saved_consts;
+        result
+    }
+
+    fn reject_const_assign(&self, env: &TypeEnv, target: &Ident) -> Result<(), TypeError> {
+        let name = &target.name;
+        let is_const = self.imported_consts.contains(name)
+            || (env.get(name).is_none()
+                && self
+                    .consts
+                    .contains_key(&format!("{}::{name}", self.current_module)));
+        if is_const {
+            return Err(TypeError::ConstAssign {
+                name: name.clone(),
+                span: target.span,
+            });
+        }
+        Ok(())
+    }
+
     fn collect_impl_stubs(&mut self, module: &str, ib: &ImplBlock) -> Result<(), TypeError> {
         let ty_name = match &ib.ty.kind {
             TypeKind::Named(id) => id.name.clone(),
@@ -822,8 +895,9 @@ impl TypeChecker {
 
     fn check_module(&mut self, module: &str, file: &SourceFile) -> Result<(), TypeError> {
         let saved_mod = std::mem::replace(&mut self.current_module, module.to_string());
-        let imports = self.collect_crisp_imports(file);
+        let (imports, imported_consts) = self.collect_crisp_imports(file);
         let saved_imp = std::mem::replace(&mut self.imported, imports);
+        let saved_consts = std::mem::replace(&mut self.imported_consts, imported_consts);
         let result = (|| {
             for item in &file.items {
                 match item {
@@ -838,11 +912,13 @@ impl TypeChecker {
         })();
         self.current_module = saved_mod;
         self.imported = saved_imp;
+        self.imported_consts = saved_consts;
         result
     }
 
-    fn collect_crisp_imports(&self, file: &SourceFile) -> TypeEnv {
+    fn collect_crisp_imports(&self, file: &SourceFile) -> (TypeEnv, BTreeSet<String>) {
         let mut env = TypeEnv::new();
+        let mut consts = BTreeSet::new();
         for item in &file.items {
             let Item::Use(u) = item else {
                 continue;
@@ -861,6 +937,9 @@ impl TypeChecker {
                     let local = imp.alias.as_ref().unwrap_or(&imp.name).name.clone();
                     let q = format!("{}::{}", path, imp.name.name);
                     if let Some(s) = self.env.get(&q) {
+                        if self.consts.contains_key(&q) {
+                            consts.insert(local.clone());
+                        }
                         env.insert(local, s.clone());
                     }
                 }
@@ -870,12 +949,15 @@ impl TypeChecker {
                     if let Some(bare) = k.strip_prefix(&prefix)
                         && !bare.contains("::")
                     {
+                        if self.consts.contains_key(k) {
+                            consts.insert(bare.to_string());
+                        }
                         env.insert(bare.to_string(), s.clone());
                     }
                 }
             }
         }
-        env
+        (env, consts)
     }
 
     /// Env used to decide which holes may be named now. Skip this item (its own
@@ -1412,7 +1494,7 @@ impl TypeChecker {
             ExprKind::Float(_) => Ok(Ty::Float),
             ExprKind::Bool(_) => Ok(Ty::Bool),
             ExprKind::Char(_) => Ok(Ty::Char),
-            ExprKind::Str(_) => Ok(Ty::Str),
+            ExprKind::Str(_) | ExprKind::RawStr(_) => Ok(Ty::Str),
             ExprKind::Unit => Ok(Ty::Unit),
             ExprKind::Ident(id) if is_hole_ident(&id.name) => {
                 Err(TypeError::HoleMisplaced { span: id.span })
@@ -1731,6 +1813,7 @@ impl TypeChecker {
             }
             ExprKind::Continue => Ok(Ty::Never),
             ExprKind::Assign { target, value } => {
+                self.reject_const_assign(env, target)?;
                 let expected = self.lookup(env, &target.name, target.span)?;
                 let got = self.infer_value(env, value)?;
                 self.unify_checking(value, &got, &expected)
@@ -1834,6 +1917,7 @@ impl TypeChecker {
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Str(_)
+            | ExprKind::RawStr(_)
             | ExprKind::Char(_) => {
                 let _ = self.infer_expr(env, expr)?;
                 let ty = json_ty();
@@ -2080,6 +2164,7 @@ impl TypeChecker {
                     self.infer_pat(&mut local, pat, &ty)?;
                 }
                 Stmt::Assign { target, value } => {
+                    self.reject_const_assign(&local, target)?;
                     let expected = self.lookup(&local, &target.name, target.span)?;
                     let got = self.infer_value(&mut local, value)?;
                     self.unify_checking(value, &got, &expected)?;
@@ -3120,6 +3205,18 @@ impl TypeChecker {
             }
             TypeKind::Constrained { inner, .. } => self.ast_type(inner),
         }
+    }
+}
+
+fn is_literal_const(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::RawStr(_) => true,
+        ExprKind::Str(parts) => parts.0.iter().all(|p| matches!(p, StringPart::Lit(_))),
+        ExprKind::Unary {
+            op: UnaryOp::Neg,
+            expr: inner,
+        } => matches!(inner.kind, ExprKind::Int(_) | ExprKind::Float(_)),
+        _ => false,
     }
 }
 

@@ -26,6 +26,15 @@ pub fn inlay_hints_for_file(
 ) -> Vec<InlayHint> {
     let mut hints = Vec::new();
     for item in &file.items {
+        if let crisp_ast::item::Item::Const(c) = item
+            && let Some(ty) = typed.consts.get(&format!("{module}::{}", c.name.name))
+        {
+            hints.push(InlayHint {
+                position: c.name.span.end,
+                label: format!(": {}", format_ty(ty)),
+                kind: InlayHintKind::Type,
+            });
+        }
         if let crisp_ast::item::Item::Function(f) = item {
             let key = format!("{module}::{}", f.name.name);
             if let Some(osig) = ownership.signatures.get(&key) {
@@ -71,7 +80,9 @@ fn infer_binding_type(
             }
         }
         crisp_ast::expr::ExprKind::Int(_) => return Some(crisp_typeck::Ty::Int),
-        crisp_ast::expr::ExprKind::Str(_) => return Some(crisp_typeck::Ty::Str),
+        crisp_ast::expr::ExprKind::Str(_) | crisp_ast::expr::ExprKind::RawStr(_) => {
+            return Some(crisp_typeck::Ty::Str);
+        }
         _ => {}
     }
     None

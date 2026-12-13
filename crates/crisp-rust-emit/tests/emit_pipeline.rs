@@ -165,6 +165,9 @@ fn cir_outline(cir: &CirCrate) -> String {
                 CirItem::Alias { name, .. } => {
                     let _ = writeln!(out, "  alias {name}");
                 }
+                CirItem::Const { name, .. } => {
+                    let _ = writeln!(out, "  const {name}");
+                }
                 CirItem::Function(f) => {
                     let params: Vec<_> = f.params.iter().map(|p| p.name.as_str()).collect();
                     let _ = writeln!(out, "  fn {}({})", f.name, params.join(", "));

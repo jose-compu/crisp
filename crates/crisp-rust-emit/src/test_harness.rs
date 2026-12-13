@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use crisp_ast::expr::{Block, Expr, ExprKind, Stmt};
 use crisp_ast::item::{Item, TestDef};
 use crisp_ast::pat::PatKind;
-use crisp_cir::{CirCrate, CirFunction, CirItem};
+use crisp_cir::{CirConstStorage, CirCrate, CirFunction, CirItem, CirTy};
 use crisp_manifest::{read_manifest, resolve_dependencies};
 use crisp_ownership::OwnershipMode;
 use crisp_resolve::module::load_module_graph;
@@ -136,6 +136,28 @@ impl HarnessCtx<'_> {
             Some(cir) => cir_fn_param_mode(cir, self.module, callee, index, false)
                 .unwrap_or(OwnershipMode::Borrow),
         }
+    }
+
+    /// Read of a module constant from a `#[test]` body (#185).
+    fn const_read(&self, name: &str) -> Option<String> {
+        let cir = self.cir?;
+        let module = cir.modules.iter().find(|m| m.path == self.module)?;
+        module.items.iter().find_map(|item| match item {
+            CirItem::Const {
+                name: n,
+                ty,
+                storage,
+                ..
+            } if n == name => Some(match (ty, storage) {
+                (CirTy::Str, _) => format!("{name}.to_string()"),
+                (
+                    CirTy::Int | CirTy::UInt | CirTy::Float | CirTy::Bool | CirTy::Char,
+                    CirConstStorage::LazyLock,
+                ) => format!("(*{name})"),
+                _ => name.to_string(),
+            }),
+            _ => None,
+        })
     }
 
     fn rust_crate_for(&self, local: &str) -> Option<&str> {
@@ -369,7 +391,8 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             s.push('"');
             s
         }
-        ExprKind::Ident(id) => id.name.clone(),
+        ExprKind::RawStr(s) => format!("{s:?}"),
+        ExprKind::Ident(id) => ctx.const_read(&id.name).unwrap_or_else(|| id.name.clone()),
         ExprKind::Call { func, args } => {
             // Associated fn / enum ctor / instance method: Field under Call.
             if let ExprKind::Field { base, field } = &func.kind {
@@ -568,7 +591,8 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                     .iter()
                     .map(|f| {
                         let val = emit_expr(ctx, &f.value);
-                        let val = if matches!(f.value.kind, ExprKind::Str(_)) {
+                        let val = if matches!(f.value.kind, ExprKind::Str(_) | ExprKind::RawStr(_))
+                        {
                             format!("{val}.to_string()")
                         } else {
                             val
@@ -678,6 +702,7 @@ fn is_non_numeric_eq_side(expr: &Expr) -> bool {
         &expr.kind,
         ExprKind::Bool(_)
             | ExprKind::Str(_)
+            | ExprKind::RawStr(_)
             | ExprKind::Char(_)
             | ExprKind::Binary {
                 op: crisp_ast::expr::BinaryOp::Eq
@@ -734,7 +759,7 @@ fn emit_call_arg_for_test(ctx: &HarnessCtx<'_>, expr: &Expr, mode: OwnershipMode
         }
         ExprKind::Bool(_) | ExprKind::Char(_) => emit_expr(ctx, expr),
         // String literals already type as `&str` (same as emit_call_arg).
-        ExprKind::Str(_) => emit_expr(ctx, expr),
+        ExprKind::Str(_) | ExprKind::RawStr(_) => emit_expr(ctx, expr),
         _ => {
             let inner = emit_expr(ctx, expr);
             if matches!(mode, OwnershipMode::MutBorrow) {
@@ -883,6 +908,7 @@ fn emit_crisp_expr(expr: &Expr) -> String {
             s.push('"');
             s
         }
+        ExprKind::RawStr(s) => format!("r\"{s}\""),
         ExprKind::Ident(id) => id.name.clone(),
         ExprKind::Call { func, args } => {
             let name = match &func.kind {

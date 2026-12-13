@@ -54,6 +54,10 @@ fn lower_default_expr(expr: &crisp_ast::expr::Expr) -> CirExpr {
                 span: expr.span,
             }
         }
+        ExprKind::RawStr(s) => CirExpr::Str {
+            value: s.clone(),
+            span: expr.span,
+        },
         ExprKind::Int(n) => CirExpr::Int {
             value: *n,
             span: expr.span,

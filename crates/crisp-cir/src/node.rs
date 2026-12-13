@@ -35,10 +35,28 @@ pub enum CirItem {
         ty: CirTy,
         span: Span,
     },
+    /// Module-level constant (#185).
+    Const {
+        name: String,
+        is_pub: bool,
+        ty: CirTy,
+        value: CirExpr,
+        storage: CirConstStorage,
+        span: Span,
+    },
     Function(CirFunction),
     Trait(CirTrait),
     Impl(CirImpl),
     Extern(CirExternBlock),
+}
+
+/// How a module constant is emitted in Rust (#185).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CirConstStorage {
+    /// `pub const NAME: T = literal;` (`str` is `&str`).
+    RustConst,
+    /// `pub static NAME: LazyLock<T> = LazyLock::new(|| …);`
+    LazyLock,
 }
 
 #[derive(Debug, Clone)]
@@ -475,6 +493,8 @@ pub enum CirFormatPart {
 pub enum CirUnaryOp {
     Neg,
     Not,
+    /// Read a `LazyLock` scalar constant (#185).
+    Deref,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

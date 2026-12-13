@@ -30,7 +30,7 @@ pub fn declared_set_from_fn(def: &crisp_ast::item::FunctionDef) -> (Option<Error
 pub fn thrown_error_name(expr: &crisp_ast::expr::Expr) -> Option<String> {
     use crisp_ast::expr::ExprKind;
     match &expr.kind {
-        ExprKind::Str(_) => Some("Thrown".into()),
+        ExprKind::Str(_) | ExprKind::RawStr(_) => Some("Thrown".into()),
         ExprKind::StructLit { name, .. } => Some(name.name.clone()),
         ExprKind::Call { func, .. } => {
             if let ExprKind::Ident(id) = &func.kind {

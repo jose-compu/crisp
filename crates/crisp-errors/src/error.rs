@@ -16,6 +16,14 @@ pub enum ErrorPassError {
         produced: String,
         span: Span,
     },
+    #[error(
+        "[E0096] constant `{name}` initializer may produce `{produced}`; constants must not throw"
+    )]
+    ConstThrows {
+        name: String,
+        produced: String,
+        span: Span,
+    },
     #[error("[E0072] resolve error: {0}")]
     Resolve(#[from] crisp_resolve::ResolveError),
     #[error("[E0073] type error: {0}")]

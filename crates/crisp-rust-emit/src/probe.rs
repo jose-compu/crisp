@@ -424,6 +424,9 @@ fn emit_expr_inner(
                 let _ = write!(out, "\".to_string()");
             }
         }
+        ExprKind::RawStr(s) => {
+            let _ = write!(out, "{s:?}.to_string()");
+        }
         ExprKind::Int(n) => {
             let _ = write!(out, "{n}");
         }

@@ -189,7 +189,23 @@ pub main() = {
 }
 ```
 
-Use `++` for concatenation. Interpolate with `"{expr}"` inside double-quoted strings.
+Use `++` for concatenation. Interpolate with `"{expr}"` inside double-quoted strings. Use `{{` and `}}` for a literal `{` or `}` in the output. Raw strings `r"…"` copy characters verbatim (no escapes, no interpolation).
+
+### Module constants
+
+```crisp
+MAX = 10
+APP = "crisp"
+pub TAGS = ["alpha", "beta"]
+
+use cfg { MAX }
+
+pub main() = {
+    print("limit={MAX}")
+}
+```
+
+`NAME = expr` at module scope is a constant (typed in source order). Literals emit as Rust `const`; other values use `LazyLock`. Import with `use other { MAX }`. See `examples/constants`.
 
 ### Comments
 

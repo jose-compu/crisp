@@ -136,6 +136,46 @@ impl CirBuilder {
                     Item::ShapeDef(_) => {
                         // Already synthesized into `shape_traits` above.
                     }
+                    Item::Const(c) => {
+                        let key = format!("{}::{}", node.module_path, c.name.name);
+                        if let Some(ty) = typed.consts.get(&key) {
+                            let osig = crisp_ownership::OwnershipSignature {
+                                module: node.module_path.clone(),
+                                name: c.name.name.clone(),
+                                params: Vec::new(),
+                                ret_mode: None,
+                                auto_clones: Vec::new(),
+                                applied_fallbacks: Vec::new(),
+                                span: c.span,
+                            };
+                            let no_subst = BTreeMap::new();
+                            let value = lower_expr(
+                                &c.value,
+                                &node.module_path,
+                                &osig,
+                                typed,
+                                ownership,
+                                errors,
+                                &BTreeMap::new(),
+                                &struct_fields,
+                                &module_fns,
+                                LowerCtx::new(&extern_fns, &shape_fields, &no_subst),
+                            );
+                            let storage = if typed.literal_consts.contains(&key) {
+                                CirConstStorage::RustConst
+                            } else {
+                                CirConstStorage::LazyLock
+                            };
+                            items.push(CirItem::Const {
+                                name: c.name.name.clone(),
+                                is_pub: c.is_pub,
+                                ty: CirTy::from_ty(ty),
+                                value,
+                                storage,
+                                span: c.span,
+                            });
+                        }
+                    }
                     Item::TraitDef(td) => {
                         items.push(CirItem::Trait(lower_trait_def(td)));
                     }
@@ -338,6 +378,10 @@ fn lower_trait_default_expr(expr: &Expr) -> CirExpr {
                 span: expr.span,
             }
         }
+        ExprKind::RawStr(s) => CirExpr::Str {
+            value: s.clone(),
+            span: expr.span,
+        },
         ExprKind::Int(n) => CirExpr::Int {
             value: *n,
             span: expr.span,
@@ -422,14 +466,17 @@ fn collect_fn_modules(graph: &ModuleGraph) -> BTreeMap<String, String> {
     let mut map = BTreeMap::new();
     for node in graph.modules.values() {
         for item in &node.ast.items {
-            if let Item::Function(f) = item {
-                map.insert(
-                    format!("{}::{}", node.module_path, f.name.name),
-                    node.module_path.clone(),
-                );
-                // Last-wins bare name for unique imports (`use core.a { step_a }`).
-                map.insert(f.name.name.clone(), node.module_path.clone());
-            }
+            let name = match item {
+                Item::Function(f) => &f.name.name,
+                Item::Const(c) => &c.name.name,
+                _ => continue,
+            };
+            map.insert(
+                format!("{}::{name}", node.module_path),
+                node.module_path.clone(),
+            );
+            // Last-wins bare name for unique imports (`use core.a { step_a }`).
+            map.insert(name.clone(), node.module_path.clone());
         }
     }
     map
@@ -471,6 +518,30 @@ fn overlay_crisp_uses(
             }
         }
     }
+}
+
+/// Module constant referenced by bare name: Rust path and type (#185).
+fn module_const_ref(
+    typed: &TypedCrate,
+    fn_modules: &BTreeMap<String, String>,
+    module: &str,
+    name: &str,
+) -> Option<(String, CirTy, bool)> {
+    let owner = callee_module_of(fn_modules, module, name);
+    let key = format!("{owner}::{name}");
+    let ty = typed.consts.get(&key)?;
+    let path = if owner == module {
+        name.to_string()
+    } else if matches!(owner.as_str(), "main" | "lib") {
+        format!("crate::{name}")
+    } else {
+        format!("crate::{}::{name}", owner.replace('.', "::"))
+    };
+    Some((
+        path,
+        CirTy::from_ty(ty),
+        typed.literal_consts.contains(&key),
+    ))
 }
 
 fn callee_module_of(fn_modules: &BTreeMap<String, String>, current: &str, name: &str) -> String {
@@ -622,6 +693,10 @@ fn lower_pat(pat: &Pat) -> CirPat {
                     P::Wildcard { span: pat.span }
                 }
             }
+            ExprKind::RawStr(value) => P::Str {
+                value: value.clone(),
+                span: pat.span,
+            },
             _ => P::Wildcard { span: pat.span },
         },
         PatKind::Struct { name, fields, .. } => P::Struct {
@@ -1102,11 +1177,46 @@ fn lower_expr_raw(
         );
     }
     match &expr.kind {
-        ExprKind::Ident(id) => E::Ident {
-            name: id.name.clone(),
-            ty: locals.get(&id.name).cloned().unwrap_or(CirTy::Error),
-            span: expr.span,
-        },
+        ExprKind::Ident(id) => {
+            if !locals.contains_key(&id.name)
+                && let Some((name, ty, literal)) =
+                    module_const_ref(typed, fn_modules, module, &id.name)
+            {
+                let read = E::Ident {
+                    name,
+                    ty: ty.clone(),
+                    span: expr.span,
+                };
+                let scalar = matches!(
+                    ty,
+                    CirTy::Int | CirTy::UInt | CirTy::Float | CirTy::Bool | CirTy::Char
+                );
+                // `&str` consts read as owned `str` like a string literal.
+                return if ty == CirTy::Str {
+                    E::MethodCall {
+                        receiver: Box::new(read),
+                        method: "to_string".into(),
+                        args: vec![],
+                        ty,
+                        span: expr.span,
+                    }
+                } else if scalar && !literal {
+                    E::Unary {
+                        op: CirUnaryOp::Deref,
+                        expr: Box::new(read),
+                        ty,
+                        span: expr.span,
+                    }
+                } else {
+                    read
+                };
+            }
+            E::Ident {
+                name: id.name.clone(),
+                ty: locals.get(&id.name).cloned().unwrap_or(CirTy::Error),
+                span: expr.span,
+            }
+        }
         ExprKind::Int(n) => E::Int {
             value: *n,
             span: expr.span,
@@ -1157,11 +1267,16 @@ fn lower_expr_raw(
                 }
             }
         }
+        ExprKind::RawStr(s) => E::Str {
+            value: s.clone(),
+            span: expr.span,
+        },
         ExprKind::Field { base, field } => {
             // Unit enum variant: Color.Red
             if let ExprKind::Ident(id) = &base.kind
                 && looks_like_type_name(&id.name)
                 && !locals.contains_key(&id.name)
+                && module_const_ref(typed, fn_modules, module, &id.name).is_none()
             {
                 return E::EnumVariant {
                     ty_name: id.name.clone(),
@@ -1314,6 +1429,7 @@ fn lower_expr_raw(
                 && let ExprKind::Ident(id) = &base.kind
                 && looks_like_type_name(&id.name)
                 && !locals.contains_key(&id.name)
+                && module_const_ref(typed, fn_modules, module, &id.name).is_none()
             {
                 let call_args: Vec<CirExpr> = args
                     .iter()
@@ -1913,8 +2029,8 @@ fn lower_expr_raw(
                 fn_modules,
                 ctx,
             );
-            let elem_ty =
-                vec_elem_cir_ty(iter, locals, typed, ctx.mono_subst).unwrap_or(CirTy::Int);
+            let elem_ty = vec_elem_cir_ty(iter, module, locals, typed, fn_modules, ctx.mono_subst)
+                .unwrap_or(CirTy::Int);
             if let PatKind::Ident(id) = &pat.kind {
                 for_locals.insert(id.name.clone(), elem_ty.clone());
             }
@@ -2273,8 +2389,10 @@ fn lower_expr_raw(
 
 fn vec_elem_cir_ty(
     iter: &Expr,
+    module: &str,
     locals: &BTreeMap<String, CirTy>,
     typed: &TypedCrate,
+    fn_modules: &BTreeMap<String, String>,
     mono_subst: &BTreeMap<String, Ty>,
 ) -> Option<CirTy> {
     if let Some(ty) = typed.expr_tys.get(&iter.span) {
@@ -2285,10 +2403,18 @@ fn vec_elem_cir_ty(
         }
     }
     match &iter.kind {
-        ExprKind::Ident(id) => match locals.get(&id.name) {
-            Some(CirTy::Named { name, args }) if name == "vec" => args.first().cloned(),
-            _ => None,
-        },
+        ExprKind::Ident(id) => {
+            if let Some((_, CirTy::Named { name, args }, _)) =
+                module_const_ref(typed, fn_modules, module, &id.name)
+                && name == "vec"
+            {
+                return args.into_iter().next();
+            }
+            match locals.get(&id.name) {
+                Some(CirTy::Named { name, args }) if name == "vec" => args.first().cloned(),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }
@@ -2301,7 +2427,7 @@ fn infer_expr_ty(
 ) -> CirTy {
     match &expr.kind {
         ExprKind::Ident(id) => locals.get(&id.name).cloned().unwrap_or(CirTy::Error),
-        ExprKind::Str(_) => CirTy::Str,
+        ExprKind::Str(_) | ExprKind::RawStr(_) => CirTy::Str,
         ExprKind::Int(_) => CirTy::Int,
         ExprKind::Float(_) => CirTy::Float,
         ExprKind::Cast { ty, .. } => ast_type_to_cir_ty(ty),

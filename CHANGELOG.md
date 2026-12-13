@@ -9,6 +9,18 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.13.0] — 2026-12-13
+
+### Added
+
+- **Module-level constants:** `NAME = expr` and `pub NAME = expr` at module scope. Constants are typed in source order (`module::NAME`), importable with `use`, and read like values. Literal `int` / `float` / `bool` / `str` emit `pub const NAME: T` (`str` as `&str`); other initializers (vec, arithmetic, interpolation, calls) emit `static NAME: LazyLock<T>`. Forward references and cycles are unknown names; assigning to a constant is **E0095**; an initializer that may throw is **E0096** ([#185](https://github.com/jose-compu/crisp/issues/185)). See `examples/constants`.
+- **Literal braces in strings:** `{{` and `}}` produce literal `{` / `}` (single-line and `"""` multiline). Raw strings `r"…"` lex as `RawString` / `ExprKind::RawStr` and never interpolate. `r#"…"#` remains **E0011** ([#181](https://github.com/jose-compu/crisp/issues/181)). See `examples/literal_braces`.
+- LSP: hover, inlay type hints, and call/ident walks cover constant items.
+
+### Changed
+
+- `ConstDef` gains `is_pub`; `CirItem::Const` / `CirConstStorage` and `TypedCrate::consts` / `literal_consts` carry constants through CIR and emit.
+
 ## [1.12.0] — 2026-12-12
 
 ### Added

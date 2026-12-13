@@ -104,6 +104,13 @@ fn hover_ident(
             errors,
         );
     }
+    if let Some(ty) = typed.consts.get(&key) {
+        return Some(HoverInfo {
+            title: name.to_string(),
+            detail: Some(format!("{name}: {}", format_ty(ty))),
+            markdown: format!("**const** `{name}: {}`", format_ty(ty)),
+        });
+    }
     for sig in typed.signatures.values() {
         for (pname, pty) in &sig.params {
             if pname == name {

@@ -1,0 +1,70 @@
+-- constants — module-level constants (#185)
+
+use labels { MAX, PREFIX, TAGS }
+
+MAX_ITEMS = 3
+PI = 3.5
+VERBOSE = true
+GREETING = "hello"
+pub BANNER = "{GREETING}, crisp"
+TAU = PI * 2.0
+PRIMES = [2, 3, 5, 7]
+
+describe() = "max={MAX_ITEMS} tau={TAU} verbose={VERBOSE}"
+
+primes_total() = {
+    total mut:= 0
+    for p in PRIMES {
+        total = total + p
+    }
+    total
+}
+
+first_n_sum(n) = {
+    total mut:= 0
+    i mut:= 0
+    while i < n {
+        total = total + PRIMES[i]
+        i = i + 1
+    }
+    total
+}
+
+test "scalar constants" = {
+    assert_eq(MAX_ITEMS, 3)
+    assert_eq(TAU, 7.0)
+    assert_eq(VERBOSE, true)
+}
+
+test "string constants" = {
+    assert_eq(GREETING, "hello")
+    assert_eq(BANNER, "hello, crisp")
+    assert_eq(describe(), "max=3 tau=7 verbose=true")
+}
+
+test "vec constant" = {
+    assert_eq(primes_total(), 17)
+    assert_eq(first_n_sum(MAX_ITEMS), 10)
+    assert_eq(len(PRIMES), 4)
+}
+
+tag_count() = {
+    n mut:= 0
+    for _ in TAGS {
+        n = n + 1
+    }
+    n
+}
+
+test "cross-module constants" = {
+    assert_eq(MAX, 10)
+    assert_eq(PREFIX, "crisp")
+    assert_eq(len(TAGS), 3)
+    assert_eq(tag_count(), 3)
+}
+
+pub main() = {
+    print(BANNER)
+    print(describe())
+    print(primes_total())
+}

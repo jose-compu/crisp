@@ -1,0 +1,8 @@
+pub LIMIT = 10
+pub RATE = 2.5
+pub SCALED = LIMIT * 3
+pub TITLE = "limits"
+pub TAGS = ["a", "b"]
+hidden = 1
+
+pub over(n) = n > LIMIT

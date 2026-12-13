@@ -2404,12 +2404,11 @@ fn vec_elem_cir_ty(
     }
     match &iter.kind {
         ExprKind::Ident(id) => {
-            if let Some((_, ty, _)) = module_const_ref(typed, fn_modules, module, &id.name) {
-                if let CirTy::Named { name, args } = ty {
-                    if name == "vec" {
-                        return args.into_iter().next();
-                    }
-                }
+            if let Some((_, CirTy::Named { name, args }, _)) =
+                module_const_ref(typed, fn_modules, module, &id.name)
+                && name == "vec"
+            {
+                return args.into_iter().next();
             }
             match locals.get(&id.name) {
                 Some(CirTy::Named { name, args }) if name == "vec" => args.first().cloned(),

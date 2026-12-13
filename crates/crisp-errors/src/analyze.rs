@@ -65,6 +65,30 @@ impl ErrorPass {
             }
         }
 
+        for node in graph.modules.values() {
+            for item in &node.ast.items {
+                let Item::Const(c) = item else {
+                    continue;
+                };
+                let mut errors = ErrorSet::new();
+                walk_expr(
+                    &node.module_path,
+                    &c.value,
+                    &fn_defs,
+                    &sigs,
+                    &rust_imports,
+                    &mut errors,
+                );
+                if !errors.is_empty() {
+                    return Err(ErrorPassError::ConstThrows {
+                        name: c.name.name.clone(),
+                        produced: format_error_set(&errors),
+                        span: c.span,
+                    });
+                }
+            }
+        }
+
         let mut signatures = BTreeMap::new();
         let mut global = ErrorSet::new();
 

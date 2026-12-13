@@ -1,0 +1,35 @@
+-- literal_braces — `{{` / `}}` and raw strings keep braces literal (#181)
+
+name = "crisp"
+
+json_open() = "{{ name: {name} }}"
+brace_pair() = "{{}}"
+raw_template() = r"{name} {{ }}"
+close_only() = "a }} b"
+
+test "double braces are literal" = {
+    assert_eq(brace_pair(), r"{}")
+    assert_eq(close_only(), r"a } b")
+}
+
+test "braces next to interpolation" = {
+    assert_eq(json_open(), r"{ name: crisp }")
+}
+
+test "raw strings do not interpolate" = {
+    assert_eq(raw_template(), r"{name} {{ }}")
+}
+
+test "multiline strings use the same rule" = {
+    text := """{{
+  x
+}}"""
+    assert_eq(text, r"{
+  x
+}")
+}
+
+pub main() = {
+    print(json_open())
+    print(raw_template())
+}

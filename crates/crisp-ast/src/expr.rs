@@ -13,6 +13,8 @@ pub enum ExprKind {
     Bool(bool),
     Char(char),
     Str(StringParts),
+    /// `r"…"` — literal text, no interpolation (#181).
+    RawStr(String),
     Unit,
     Ident(Ident),
     Block(Block),

@@ -1,0 +1,4 @@
+boom() = throw "nope"
+BAD = boom()
+
+pub main() = print(BAD)

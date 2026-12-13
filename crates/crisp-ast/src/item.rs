@@ -134,6 +134,7 @@ pub struct UseImport {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConstDef {
+    pub is_pub: bool,
     pub name: Ident,
     pub value: Expr,
     pub span: Span,

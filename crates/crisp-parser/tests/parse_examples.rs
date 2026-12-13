@@ -67,6 +67,8 @@ fn parse_all_examples() {
         "generics_pub",
         "loops",
         "closures",
+        "constants",
+        "literal_braces",
     ] {
         eprintln!("=== {name} ===");
         parse_crate(name);

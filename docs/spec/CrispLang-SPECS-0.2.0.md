@@ -184,8 +184,12 @@ true    false
 ()
 ```
 
-String interpolation lowers to `format!`. Raw strings lower to Rust raw strings. The
-multi-line form lowers to a `format!` over a de-indented literal.
+String interpolation lowers to `format!`. Write `{{` and `}}` for literal braces. Raw strings
+take no escapes and no interpolation. The multi-line form lowers to a `format!` over a
+de-indented literal.
+
+Module-level `NAME = expr` / `pub NAME = expr` declares an immutable constant, typed in
+source order; its initializer must not throw.
 
 ---
 

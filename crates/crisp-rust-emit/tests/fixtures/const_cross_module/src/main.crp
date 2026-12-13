@@ -1,0 +1,11 @@
+use cfg.limits { LIMIT, RATE, SCALED, TITLE, TAGS, over }
+
+shout() = "{TITLE}: {LIMIT} {RATE} {SCALED}"
+count_tags() = len(TAGS)
+
+pub main() = {
+    print(shout())
+    print(over(11))
+    print(count_tags())
+    print(LIMIT + 1)
+}

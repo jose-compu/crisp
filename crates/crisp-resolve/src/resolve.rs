@@ -854,6 +854,7 @@ impl Resolver {
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Char(_)
+            | ExprKind::RawStr(_)
             | ExprKind::Unit
             | ExprKind::Break(None)
             | ExprKind::Continue

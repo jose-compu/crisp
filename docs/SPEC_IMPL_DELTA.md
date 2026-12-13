@@ -54,6 +54,8 @@ This document records known differences between [CrispLang-SPECS-0.2.0.md](spec/
 | OS prelude | §15.2 / §16.2 | `env_var` / `env_or` / `cwd`, `path_join` / `path_parent` / `path_is_file` / `path_is_dir`, `fs_write` / `create_dir_all` / `read_to_string` — `examples/os_scalars` ([#151](https://github.com/jose-compu/crisp/issues/151)). Explicit `use` of those names shadows the prelude ([#173](https://github.com/jose-compu/crisp/issues/173), `examples/prelude_shadow`). No git / process spawn. |
 | Crate `[lib]` | §18.1 | `src/lib.crp` emits `[lib]` `src/lib.rs`; lib-only crates have no dummy `main`. `crisp run` errors; `check` / `test` work (`examples/lib_root`, [#152](https://github.com/jose-compu/crisp/issues/152)). |
 | `cargo_name` | §18.2 | Optional `[package] cargo_name` sets only emitted `target/rust/Cargo.toml` `[package].name`; Crisp `name`, lock, CIR, `[[bin]]` / `[lib]` unchanged ([#177](https://github.com/jose-compu/crisp/issues/177), `examples/cargo_name`). |
+| Module constants | §2.7 | `NAME = expr` / `pub NAME = expr`: inferred in source order (forward refs / cycles are unknown names), importable via `use`; literal scalars and `str` emit Rust `const` (`&str`), other values `LazyLock`. Assign **E0095**, throwing initializer **E0096** ([#185](https://github.com/jose-compu/crisp/issues/185), `examples/constants`). |
+| Literal braces / raw strings | §2.7 | `{{` / `}}` are literal braces (single-line and `"""`); `r"…"` is verbatim, no interpolation; `r#"…"#` stays E0011 ([#181](https://github.com/jose-compu/crisp/issues/181), `examples/literal_braces`). |
 
 ## Tooling: `reveal` (§16) and LSP (§16.3)
 

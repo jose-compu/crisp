@@ -210,7 +210,12 @@ impl Parser {
             self.advance();
             let value = self.parse_expr()?;
             let span = name.span.merge(value.span);
-            return Ok(Item::Const(ConstDef { name, value, span }));
+            return Ok(Item::Const(ConstDef {
+                is_pub,
+                name,
+                value,
+                span,
+            }));
         }
 
         Err(self.unexpected("item", self.peek_kind()))
@@ -1288,6 +1293,13 @@ impl Parser {
                     span: Span::new(start, self.previous_end()),
                 })
             }
+            TokenKind::RawString(ref s) => {
+                self.advance();
+                Ok(Expr {
+                    kind: ExprKind::RawStr(s.clone()),
+                    span: Span::new(start, self.previous_end()),
+                })
+            }
             TokenKind::Char(c) => {
                 self.advance();
                 Ok(Expr {
@@ -1881,7 +1893,10 @@ match (Name { field: value }) { ... }",
             let Some(c) = s[byte_i..].chars().next() else {
                 break;
             };
-            if c == '{' {
+            if (c == '{' || c == '}') && s[byte_i + 1..].starts_with(c) {
+                lit.push(c);
+                byte_i += 2;
+            } else if c == '{' {
                 if !lit.is_empty() {
                     parts.push(StringPart::Lit(std::mem::take(&mut lit)));
                 }

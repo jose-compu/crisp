@@ -1,0 +1,5 @@
+-- labels — published constants for cross-module `use` (#185)
+
+pub MAX = 10
+pub PREFIX = "crisp"
+pub TAGS = ["alpha", "beta", "gamma"]

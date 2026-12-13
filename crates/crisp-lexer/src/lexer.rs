@@ -407,7 +407,11 @@ impl<'a> Lexer<'a> {
                 }
             }
         }
-        Ok(TokenKind::String(s))
+        Ok(if raw {
+            TokenKind::RawString(s)
+        } else {
+            TokenKind::String(s)
+        })
     }
 
     fn scan_multiline_string(&mut self, start: u32) -> Result<TokenKind, LexError> {
@@ -581,6 +585,13 @@ mod tests {
         let toks = kinds(src);
         assert!(matches!(toks[0], TokenKind::Ident(_)));
         assert!(matches!(toks.last(), Some(TokenKind::Eof)));
+    }
+
+    #[test]
+    fn raw_string_is_its_own_token() {
+        let toks = kinds(r#"r"{x}\n" "{x}\n""#);
+        assert_eq!(toks[0], TokenKind::RawString("{x}\\n".into()));
+        assert_eq!(toks[1], TokenKind::String("{x}\n".into()));
     }
 
     #[test]

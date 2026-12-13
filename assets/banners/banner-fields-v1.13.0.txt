@@ -1,0 +1,5 @@
+headline: Name a module constant and keep a literal brace in a string
+benefit1: MAX = 10 and a string literal emit as Rust const
+benefit2: a vec constant emits LazyLock, and a loop read borrows it
+benefit3: r"..." and "{{" keep {4,} and ${{ character for character
+tagline: Crisp Programming Language · v1.13.0

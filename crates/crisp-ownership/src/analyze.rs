@@ -271,6 +271,8 @@ struct Collector<'a> {
     usages: BindingUsages,
     use_order: BTreeMap<String, Vec<(Usage, crisp_ast::Span)>>,
     locals: HashSet<String>,
+    /// Bare names of this module's constants (#185).
+    module_consts: HashSet<String>,
 }
 
 impl<'a> Collector<'a> {
@@ -286,6 +288,13 @@ impl<'a> Collector<'a> {
         for p in &def.params {
             locals.insert(p.name.name.clone());
         }
+        let prefix = format!("{module}::");
+        let module_consts = typed
+            .consts
+            .keys()
+            .filter_map(|k| k.strip_prefix(&prefix))
+            .map(str::to_string)
+            .collect();
         Self {
             module,
             fn_key,
@@ -296,6 +305,7 @@ impl<'a> Collector<'a> {
             usages: BindingUsages::default(),
             use_order: BTreeMap::new(),
             locals,
+            module_consts,
         }
     }
 
@@ -376,6 +386,15 @@ impl<'a> Collector<'a> {
         match &expr.kind {
             ExprKind::Ident(id) if self.locals.contains(&id.name) => {
                 self.record_use(&id.name, Usage::Read, expr.span);
+            }
+            ExprKind::Ident(id) if self.module_consts.contains(&id.name) => {
+                let copy = self
+                    .typed
+                    .consts
+                    .get(&format!("{}::{}", self.module, id.name))
+                    .is_some_and(is_copy_ty);
+                self.usages
+                    .add(&id.name, if copy { Usage::Copy } else { Usage::Read });
             }
             ExprKind::Block(b) => self.walk_block(b),
             ExprKind::If {

@@ -2,8 +2,9 @@
 
 use crate::source_map::EmitSourceMap;
 use crisp_cir::{
-    CirBinOp, CirBlock, CirCatchArm, CirCrate, CirExpr, CirFunction, CirItem, CirModule, CirParam,
-    CirPat, CirShapeTrait, CirStmt, CirStruct, CirTy, CirUnaryOp, CirVariant, CirWithFn,
+    CirBinOp, CirBlock, CirCatchArm, CirConstStorage, CirCrate, CirExpr, CirFunction, CirItem,
+    CirModule, CirParam, CirPat, CirShapeTrait, CirStmt, CirStruct, CirTy, CirUnaryOp, CirVariant,
+    CirWithFn,
 };
 use crisp_errors::format_crisp_error_enum;
 use crisp_ownership::OwnershipMode;
@@ -297,7 +298,21 @@ fn emit_module_items(
     include_main: bool,
 ) {
     for item in &module.items {
+        if let CirItem::Const {
+            name,
+            is_pub,
+            ty,
+            value,
+            storage,
+            span,
+        } = item
+        {
+            emit_const(out, name, *is_pub, ty, value, *storage, *span, module, map);
+        }
+    }
+    for item in &module.items {
         match item {
+            CirItem::Const { .. } => {}
             CirItem::Struct(s) => emit_struct(out, s, map),
             CirItem::Enum(e) => emit_enum(out, e, map),
             CirItem::Alias {
@@ -351,6 +366,47 @@ fn emit_module_items(
         }
     }
     let _ = cir;
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_const(
+    out: &mut String,
+    name: &str,
+    is_pub: bool,
+    ty: &CirTy,
+    value: &CirExpr,
+    storage: CirConstStorage,
+    span: crisp_ast::Span,
+    module: &CirModule,
+    map: &mut EmitSourceMap,
+) {
+    map.record(out.len() as u32, span);
+    let vis = if is_pub { "pub " } else { "" };
+    match storage {
+        CirConstStorage::RustConst => {
+            let rust_ty = if matches!(ty, CirTy::Str) {
+                "&str".to_string()
+            } else {
+                format_ty_in(ty, &module.path, &map.type_modules)
+            };
+            let _ = write!(out, "{vis}const {name}: {rust_ty} = ");
+            if let CirExpr::Str { value, .. } = value {
+                let _ = write!(out, "\"{}\"", escape_str(value));
+            } else {
+                emit_expr(out, value, &module.path, map);
+            }
+            let _ = writeln!(out, ";");
+        }
+        CirConstStorage::LazyLock => {
+            let rust_ty = format_ty_in(ty, &module.path, &map.type_modules);
+            let _ = write!(
+                out,
+                "{vis}static {name}: std::sync::LazyLock<{rust_ty}> = std::sync::LazyLock::new(|| "
+            );
+            emit_expr(out, value, &module.path, map);
+            let _ = writeln!(out, ");");
+        }
+    }
 }
 
 fn emit_user_trait(out: &mut String, t: &crisp_cir::CirTrait, map: &mut EmitSourceMap) {
@@ -995,6 +1051,7 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
             let op_s = match op {
                 CirUnaryOp::Neg => "-",
                 CirUnaryOp::Not => "!",
+                CirUnaryOp::Deref => "*",
             };
             let _ = write!(out, "{op_s}");
             emit_unary_operand(out, inner, current_module, map);
@@ -1284,7 +1341,7 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
             if cir_ty_is_copy(elem_ty) {
                 let _ = write!(out, ").iter().copied() ");
             } else {
-                let _ = write!(out, ").iter().cloned() ");
+                let _ = write!(out, ").iter() ");
             }
             emit_expr_block(out, body, current_module, map);
         }

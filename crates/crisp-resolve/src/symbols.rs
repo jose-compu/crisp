@@ -100,7 +100,11 @@ pub fn collect_module_symbols(module_path: &str, items: &[Item]) -> Vec<Symbol> 
                     name: c.name.name.clone(),
                 },
                 kind: SymbolKind::Const,
-                visibility: Visibility::Private,
+                visibility: if c.is_pub {
+                    Visibility::Public
+                } else {
+                    Visibility::Private
+                },
                 span: c.name.span,
                 from_prelude: false,
             }),

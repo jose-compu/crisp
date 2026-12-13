@@ -370,6 +370,9 @@ fn emit_simple_expr(out: &mut String, expr: &Expr, osig: &crisp_ownership::Owner
             }
             let _ = write!(out, "\".to_string()");
         }
+        ExprKind::RawStr(s) => {
+            let _ = write!(out, "{s:?}.to_string()");
+        }
         ExprKind::StructLit { name, fields } => {
             let _ = write!(out, "{} {{", name.name);
             for (i, f) in fields.iter().enumerate() {
@@ -442,6 +445,9 @@ fn emit_literal_or_expr(out: &mut String, expr: &Expr) {
                 }
             }
             let _ = write!(out, "\".into()");
+        }
+        ExprKind::RawStr(s) => {
+            let _ = write!(out, "{s:?}.into()");
         }
         ExprKind::Int(n) => {
             let _ = write!(out, "{n}");

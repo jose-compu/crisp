@@ -1,0 +1,13 @@
+Crisp v1.13.0 adds module-level constants and tighter string literal rules.
+
+You can write MAX = 10 or APP = "crisp" at module scope and import published constants with use. Integer, float, bool, and string literals lower to Rust const. A vec or other computed value uses std::sync::LazyLock so reads in a loop borrow instead of cloning on every step.
+
+String behavior is more predictable: r"..." is truly literal with no backslash escapes and no {name} interpolation. In normal double-quoted strings, {{ and }} emit one brace; {expr} still interpolates.
+
+Upgrade note: if you relied on interpolation inside r"..." strings, move expressions to ordinary "..." strings or build the string with ++.
+
+cargo install crisp-lang --locked
+
+Full notes: https://github.com/jose-compu/crisp/releases/tag/v1.13.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

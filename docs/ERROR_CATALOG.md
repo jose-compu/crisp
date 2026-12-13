@@ -33,6 +33,7 @@ User-facing Crisp toolchain errors use codes in the `E00xx`–`E009x` range. Pre
 | E0092 | typeck | `impl Trait for Type` extra method, missing required method, or signature mismatch ([#59](https://github.com/jose-compu/crisp/issues/59)) |
 | E0093 | typeck | Value is not allowed in a JSON slot — use str/int/float/bool/none, `{ k: v }`, or `[…]` ([#166](https://github.com/jose-compu/crisp/issues/166), [#169](https://github.com/jose-compu/crisp/issues/169)) |
 | E0094 | typeck | Fixed array literal length does not match `[T; N]` ([#167](https://github.com/jose-compu/crisp/issues/167)) |
+| E0095 | typeck | Assignment to a module constant — constants are immutable; shadow with a local (`X mut:= …`) ([#185](https://github.com/jose-compu/crisp/issues/185)) |
 | W0087 | typeck | Non-literal `int` → `float` may lose precision above 2^53 — write `as float` to silence ([#112](https://github.com/jose-compu/crisp/issues/112)) |
 | E0050 | ownership | Ownership contradicts explicit annotation — adjust `own`/`&`/`&mut` or usage |
 | E0051 | ownership | Ownership analysis failed |
@@ -43,6 +44,7 @@ User-facing Crisp toolchain errors use codes in the `E00xx`–`E009x` range. Pre
 | E0058 | emit | rustc unavailable; fallback skipped |
 | E0060–E0062 | regions | Region assignment failures / wrapped ownership or type errors |
 | E0070–E0073 | errors / CIR / LSP | Fallibility set mismatches, or pipeline wrap of resolve/type/region/error |
+| E0096 | errors | Module constant initializer may throw — constants must not produce errors ([#185](https://github.com/jose-compu/crisp/issues/185)) |
 | E0074 | resolve / CIR / LSP | Resolve error (also used as wrap code in several crates) |
 | E0080 | seal | `crisp.lock` drift or missing/stale sealed API entry — including a changed `pub` generic scheme (`identity<T: Clone>…`); regenerate lock or restore the pinned API ([#76](https://github.com/jose-compu/crisp/issues/76)) |
 | E0081 | tests | Runtime `cargo test` failed for injected tests |

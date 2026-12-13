@@ -72,6 +72,12 @@ fn walk_item<'a>(item: &'a Item, offset: u32, best: &mut Option<(u32, Located<'a
             }
             walk_expr(&f.body, offset, best);
         }
+        Item::Const(c) => {
+            if c.name.span.contains(offset) {
+                consider(best, offset, c.name.span, Located::Ident(&c.name));
+            }
+            walk_expr(&c.value, offset, best);
+        }
         Item::Test(t) => {
             for stmt in &t.body.stmts {
                 walk_stmt(stmt, offset, best);
@@ -220,8 +226,10 @@ fn walk_expr<'a>(expr: &'a Expr, offset: u32, best: &mut Option<(u32, Located<'a
 }
 
 fn collect_calls_item(item: &Item, out: &mut Vec<(Span, Ident, Vec<Expr>)>) {
-    if let Item::Function(f) = item {
-        collect_calls_expr(&f.body, out);
+    match item {
+        Item::Function(f) => collect_calls_expr(&f.body, out),
+        Item::Const(c) => collect_calls_expr(&c.value, out),
+        _ => {}
     }
 }
 

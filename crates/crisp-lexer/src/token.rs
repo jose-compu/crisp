@@ -4,6 +4,8 @@ pub enum TokenKind {
     Int(i64),
     Float(f64),
     String(String),
+    /// `r"…"` — no escapes and no `{…}` interpolation (#181).
+    RawString(String),
     Char(char),
     Bool(bool),
 

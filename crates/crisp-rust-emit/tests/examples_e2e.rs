@@ -78,6 +78,8 @@ const EXAMPLES: &[&str] = &[
     "json_literals",
     "fixed_arrays",
     "cargo_name",
+    "constants",
+    "literal_braces",
 ];
 
 #[test]
@@ -183,6 +185,8 @@ fn examples_with_tests_pass_crpc_test() {
         "json_literals",
         "fixed_arrays",
         "prelude_shadow",
+        "constants",
+        "literal_braces",
     ] {
         let root = example(name);
         eprintln!("crisp test: {name}");
@@ -251,6 +255,8 @@ fn runnable_examples_build_and_run() {
         "json_literals",
         "fixed_arrays",
         "cargo_name",
+        "constants",
+        "literal_braces",
     ] {
         let root = example(name);
         eprintln!("build+run: {name}");
@@ -445,6 +451,8 @@ const BUILDABLE: &[&str] = &[
     "json_literals",
     "fixed_arrays",
     "cargo_name",
+    "constants",
+    "literal_braces",
 ];
 
 #[test]

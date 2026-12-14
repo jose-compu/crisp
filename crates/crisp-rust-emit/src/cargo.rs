@@ -2,7 +2,8 @@
 
 use crate::ice::map_rustc_failure;
 use crate::project::emit_dir;
-use std::path::Path;
+use crisp_manifest::read_manifest;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use thiserror::Error;
 
@@ -100,13 +101,60 @@ fn run_cargo(
     }
 }
 
+fn debug_bin_path(crate_root: &Path, bin_name: &str) -> PathBuf {
+    let mut bin = emit_dir(crate_root)
+        .join("target")
+        .join("debug")
+        .join(bin_name);
+    if cfg!(windows) {
+        bin.set_extension("exe");
+    }
+    bin
+}
+
+fn ensure_bin_built(crate_root: &Path, bin_name: &str) -> Result<(), CargoError> {
+    let bin = debug_bin_path(crate_root, bin_name);
+    if bin.is_file() {
+        return Ok(());
+    }
+    let out = cargo_command(crate_root, "build")
+        .arg("--bin")
+        .arg(bin_name)
+        .output();
+    match out {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            return Err(CargoError::BuildFailed(format!("{stdout}\n{stderr}")));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(CargoError::NotFound),
+        Err(e) => return Err(CargoError::Io(e)),
+    }
+    if !bin.is_file() {
+        return Err(CargoError::BuildFailed(format!(
+            "cargo build --bin {bin_name} finished but binary is missing at {}",
+            bin.display()
+        )));
+    }
+    Ok(())
+}
+
 pub fn cargo_run(crate_root: &Path) -> Result<std::process::Output, CargoError> {
-    let output = cargo_command(crate_root, "run").arg("--quiet").output();
+    let manifest = read_manifest(crate_root)
+        .map_err(|e| CargoError::BuildFailed(format!("read crisp.toml: {e}")))?;
+    let bin_name = manifest.name.clone();
+    ensure_bin_built(crate_root, &bin_name)?;
+    let bin = debug_bin_path(crate_root, &bin_name);
+    let output = Command::new(&bin)
+        .current_dir(crate_root)
+        .output();
     match output {
         Ok(out) if out.status.success() => Ok(out),
         Ok(out) => {
             let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-            Err(CargoError::BuildFailed(stderr))
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            Err(CargoError::BuildFailed(format!("{stdout}\n{stderr}")))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(CargoError::NotFound),
         Err(e) => Err(CargoError::Io(e)),

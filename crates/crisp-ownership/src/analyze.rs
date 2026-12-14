@@ -10,7 +10,7 @@ use crisp_typeck::{InferredSig, Ty, TypeChecker};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-const MUTATING_METHODS: &[&str] = &["push", "pop", "insert", "remove", "clear", "sort"];
+const MUTATING_METHODS: &[&str] = &["push", "pop", "insert", "remove", "clear", "sort", "dedup"];
 
 pub struct OwnershipPass;
 
@@ -418,6 +418,12 @@ impl<'a> Collector<'a> {
             ExprKind::Unary { expr: inner, .. } => self.walk_expr(inner),
             ExprKind::Cast { expr: inner, .. } => self.walk_expr(inner),
             ExprKind::Call { func, args } => {
+                if let ExprKind::Ident(id) = &func.kind
+                    && matches!(id.name.as_str(), "sort" | "dedup" | "push")
+                    && let Some(ExprKind::Ident(local)) = args.first().map(|e| &e.kind)
+                {
+                    self.record_use(&local.name, Usage::Mutate, local.span);
+                }
                 if let Some(callee) = resolve_callee_key(self.module, func, self.fn_defs) {
                     let modes = self.callee_modes.get(&callee).cloned().unwrap_or_default();
                     let has_self = self

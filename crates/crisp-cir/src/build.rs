@@ -725,6 +725,11 @@ fn lower_pat(pat: &Pat) -> CirPat {
             args: args.iter().map(lower_pat).collect(),
             span: pat.span,
         },
+        PatKind::OptionSome(inner) => P::Some {
+            inner: Box::new(lower_pat(inner)),
+            span: pat.span,
+        },
+        PatKind::OptionNone => P::None { span: pat.span },
         _ => P::Wildcard { span: pat.span },
     }
 }
@@ -1413,6 +1418,7 @@ fn lower_expr_raw(
                 BinaryOp::Ge => CirBinOp::Ge,
                 BinaryOp::And => CirBinOp::And,
                 BinaryOp::Or => CirBinOp::Or,
+                BinaryOp::In => CirBinOp::In,
                 _ => CirBinOp::Add,
             };
             E::BinOp {
@@ -1654,7 +1660,9 @@ fn lower_expr_raw(
                             fn_modules,
                             ctx,
                         );
-                        let mode = if callee_param_is_copy_generic(typed, &id.name, i)
+                        let mode = if matches!(id.name.as_str(), "sort" | "dedup") && i == 0 {
+                            OwnershipMode::MutBorrow
+                        } else if callee_param_is_copy_generic(typed, &id.name, i)
                             || matches!(lowered, E::Lambda { .. })
                             || matches!(cir_expr_value_ty(&lowered), Some(CirTy::Fn { .. }))
                             || rust_extern_param_is_copy(typed, &key, i)
@@ -1668,7 +1676,15 @@ fn lower_expr_raw(
                         } else {
                             OwnershipMode::Borrow
                         };
-                        if matches!(mode, OwnershipMode::Borrow)
+                        if matches!(mode, OwnershipMode::MutBorrow)
+                            && matches!(lowered, E::Ident { .. })
+                        {
+                            lowered = E::Borrow {
+                                expr: Box::new(lowered),
+                                mutable: true,
+                                span: arg.span,
+                            };
+                        } else if matches!(mode, OwnershipMode::Borrow)
                             && matches!(lowered, E::Ident { .. })
                             && !matches!(cir_expr_value_ty(&lowered), Some(CirTy::Fn { .. }))
                         {

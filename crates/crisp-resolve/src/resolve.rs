@@ -698,6 +698,8 @@ impl Resolver {
             }
             PatKind::Literal(_) => {}
             PatKind::Type { inner, .. } => self.bind_pat(scope, inner)?,
+            PatKind::OptionSome(inner) => self.bind_pat(scope, inner)?,
+            PatKind::OptionNone => {}
         }
         Ok(())
     }

@@ -97,6 +97,12 @@ pub enum TypeError {
     UnifyAt { message: String, span: Span },
     #[error("[E0095] cannot assign to constant `{name}`")]
     ConstAssign { name: String, span: Span },
+    #[error("[E0097] `{ty}` has no equality")]
+    NoEquality { ty: String, span: Span },
+    #[error("[E0098] `{ty}` has no order")]
+    NoOrder { ty: String, span: Span },
+    #[error("[E0099] right-hand side of `in` is not `vec<T>` or `str`")]
+    InvalidInRhs { span: Span },
 }
 
 /// Inserted `int` → `float` (or explicit `as`) recorded for CIR / reveal (#112).
@@ -1555,14 +1561,20 @@ impl TypeChecker {
                 })
             }
             ExprKind::Call { func, args } => {
-                if let ExprKind::Ident(id) = &func.kind
-                    && let Some((crate_name, item)) = self.undeclared_rust.get(&id.name)
-                {
-                    return Err(TypeError::UndeclaredRustImport {
-                        crate_name: crate_name.clone(),
-                        item: item.clone(),
-                        span: expr.span,
-                    });
+                if let ExprKind::Ident(id) = &func.kind {
+                    if !self.module_fn_shadows_std(&id.name)
+                        && let Some(ret) = self.infer_std_call(env, &id.name, args, expr.span)?
+                    {
+                        self.record_expr_ty(expr.span, ret.clone());
+                        return Ok(ret);
+                    }
+                    if let Some((crate_name, item)) = self.undeclared_rust.get(&id.name) {
+                        return Err(TypeError::UndeclaredRustImport {
+                            crate_name: crate_name.clone(),
+                            item: item.clone(),
+                            span: expr.span,
+                        });
+                    }
                 }
                 // Inherent methods parse as Call(Field(...), args) — not MethodCall.
                 if let ExprKind::Field { base, field } = &func.kind
@@ -2070,12 +2082,32 @@ impl TypeChecker {
                 self.unify_checking(right, &rt, &Ty::Float)?;
                 Ok(Ty::Float)
             }
-            BinaryOp::Eq
-            | BinaryOp::Ne
-            | BinaryOp::Lt
-            | BinaryOp::Le
-            | BinaryOp::Gt
-            | BinaryOp::Ge => {
+            BinaryOp::Eq | BinaryOp::Ne => {
+                let l = self.ctx.apply(&lt);
+                let r = self.ctx.apply(&rt);
+                if matches!(l, Ty::Float) && matches!(r, Ty::Int | Ty::UInt) {
+                    self.record_int_to_float(right, false);
+                    return Ok(Ty::Bool);
+                }
+                if matches!(r, Ty::Float) && matches!(l, Ty::Int | Ty::UInt) {
+                    self.record_int_to_float(left, false);
+                    return Ok(Ty::Bool);
+                }
+                unify(&mut self.ctx, &lt, &rt)?;
+                let l = self.ctx.apply(&lt);
+                let r = self.ctx.apply(&rt);
+                if let (Ty::Named { name, args: la }, Ty::Named { name: rn, args: ra }) = (&l, &r)
+                    && name == "vec"
+                    && rn == "vec"
+                    && la.len() == 1
+                    && ra.len() == 1
+                {
+                    unify(&mut self.ctx, &la[0], &ra[0])?;
+                    self.require_equality(&la[0], left.span)?;
+                }
+                Ok(Ty::Bool)
+            }
+            BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
                 let l = self.ctx.apply(&lt);
                 let r = self.ctx.apply(&rt);
                 if matches!(l, Ty::Float) && matches!(r, Ty::Int | Ty::UInt) {
@@ -2089,6 +2121,7 @@ impl TypeChecker {
                 unify(&mut self.ctx, &lt, &rt)?;
                 Ok(Ty::Bool)
             }
+            BinaryOp::In => self.infer_in_op(env, left, right, lt, rt),
             BinaryOp::And | BinaryOp::Or => {
                 unify(&mut self.ctx, &lt, &Ty::Bool)?;
                 unify(&mut self.ctx, &rt, &Ty::Bool)?;
@@ -2236,6 +2269,22 @@ impl TypeChecker {
                 for (arg, field_ty) in args.iter().zip(payload) {
                     self.infer_pat(env, arg, &field_ty)?;
                 }
+                Ok(())
+            }
+            PatKind::OptionSome(inner) => {
+                let inner_ty = match self.ctx.apply(ty) {
+                    Ty::Option(inner) => *inner,
+                    other => {
+                        let fresh = self.ctx.fresh();
+                        unify(&mut self.ctx, &other, &Ty::Option(Box::new(fresh.clone())))?;
+                        fresh
+                    }
+                };
+                self.infer_pat(env, inner, &inner_ty)
+            }
+            PatKind::OptionNone => {
+                let inner = self.ctx.fresh();
+                unify(&mut self.ctx, ty, &Ty::Option(Box::new(inner)))?;
                 Ok(())
             }
             _ => Ok(()),
@@ -2656,18 +2705,22 @@ impl TypeChecker {
     }
 
     fn lookup(&mut self, env: &TypeEnv, name: &str, span: Span) -> Result<Ty, TypeError> {
+        let module_q = format!("{}::{name}", self.current_module);
         let scheme = env
-            .get(name)
+            .get(&module_q)
+            .or_else(|| self.env.get(&module_q))
+            .or_else(|| env.get(name))
             .or_else(|| self.imported.get(name))
-            .or_else(|| {
-                let q = format!("{}::{name}", self.current_module);
-                env.get(&q).or_else(|| self.env.get(&q))
-            })
             .ok_or_else(|| TypeError::UnknownName {
                 name: name.to_string(),
                 span,
             })?;
         Ok(instantiate(&mut self.ctx, scheme))
+    }
+
+    fn module_fn_shadows_std(&self, name: &str) -> bool {
+        let q = format!("{}::{name}", self.current_module);
+        self.env.get(&q).is_some()
     }
 
     fn infer_index(
@@ -2720,6 +2773,16 @@ impl TypeChecker {
             message: e.to_string(),
             span: hi.span,
         })?;
+        let applied = self.ctx.apply(&bt);
+        if matches!(applied, Ty::Str | Ty::StrSlice) {
+            unify(&mut self.ctx, &bt, &Ty::Str).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span,
+            })?;
+            let out = Ty::Str;
+            self.record_expr_ty(span, out.clone());
+            return Ok(out);
+        }
         let elem = self.ctx.fresh();
         self.unify_checking(base, &bt, &vec_of(elem.clone()))
             .map_err(|e| TypeError::UnifyAt {
@@ -3004,12 +3067,301 @@ impl TypeChecker {
         if is_arith_bound(bound) {
             return matches!(ty, Ty::Int | Ty::UInt | Ty::Float);
         }
+        if bound == "PartialEq" {
+            return self.ty_has_equality(ty, Span::default(), false).is_ok();
+        }
+        if bound == "Ord" {
+            return self.ty_has_order(ty, Span::default(), false).is_ok();
+        }
         match ty {
             Ty::Named { name, args } if args.is_empty() => self
                 .trait_impls
                 .get(name)
-                .is_some_and(|s| s.contains(bound)),
+                .is_some_and(|s| s.contains(bound) || (bound == "PartialEq" && s.contains("Eq"))),
             _ => false,
+        }
+    }
+
+    fn require_equality(&mut self, ty: &Ty, span: Span) -> Result<(), TypeError> {
+        let ty = self.ctx.apply(ty);
+        self.ty_has_equality(&ty, span, true)?;
+        self.record_bound(&ty, "PartialEq");
+        Ok(())
+    }
+
+    fn require_order(&mut self, ty: &Ty, span: Span) -> Result<(), TypeError> {
+        let ty = self.ctx.apply(ty);
+        self.ty_has_order(&ty, span, true)?;
+        self.record_bound(&ty, "Ord");
+        Ok(())
+    }
+
+    fn ty_has_equality(&self, ty: &Ty, span: Span, report: bool) -> Result<(), TypeError> {
+        let ty = ty.clone();
+        match &ty {
+            Ty::Int | Ty::UInt | Ty::Bool | Ty::Float | Ty::Char | Ty::Str | Ty::StrSlice => Ok(()),
+            Ty::Named { name, args } if name == "vec" && args.len() == 1 => {
+                self.ty_has_equality(&args[0], span, report)
+            }
+            Ty::Named { name, args } if args.is_empty() => {
+                if self.trait_impls.get(name).is_some_and(|s| s.contains("Eq")) {
+                    Ok(())
+                } else if report {
+                    Err(TypeError::NoEquality {
+                        ty: format_ty(&ty),
+                        span,
+                    })
+                } else {
+                    Err(TypeError::Unify(UnifyError::Mismatch {
+                        expected: "equality".into(),
+                        found: format_ty(&ty),
+                    }))
+                }
+            }
+            Ty::Var(_) if report => Ok(()),
+            _ if report => Err(TypeError::NoEquality {
+                ty: format_ty(&ty),
+                span,
+            }),
+            _ => Err(TypeError::Unify(UnifyError::Mismatch {
+                expected: "equality".into(),
+                found: format_ty(&ty),
+            })),
+        }
+    }
+
+    fn ty_has_order(&self, ty: &Ty, span: Span, report: bool) -> Result<(), TypeError> {
+        let ty = ty.clone();
+        match &ty {
+            Ty::Int | Ty::UInt | Ty::Bool | Ty::Char | Ty::Str | Ty::StrSlice => Ok(()),
+            Ty::Float if report => Err(TypeError::NoOrder {
+                ty: format_ty(&ty),
+                span,
+            }),
+            Ty::Float => Err(TypeError::Unify(UnifyError::Mismatch {
+                expected: "order".into(),
+                found: format_ty(&ty),
+            })),
+            Ty::Named { name, args } if name == "vec" && args.len() == 1 => {
+                self.ty_has_order(&args[0], span, report)
+            }
+            Ty::Named { name, args } if args.is_empty() => {
+                if self
+                    .trait_impls
+                    .get(name)
+                    .is_some_and(|s| s.contains("Ord"))
+                {
+                    Ok(())
+                } else if report {
+                    Err(TypeError::NoOrder {
+                        ty: format_ty(&ty),
+                        span,
+                    })
+                } else {
+                    Err(TypeError::Unify(UnifyError::Mismatch {
+                        expected: "order".into(),
+                        found: format_ty(&ty),
+                    }))
+                }
+            }
+            Ty::Var(_) if report => Ok(()),
+            _ if report => Err(TypeError::NoOrder {
+                ty: format_ty(&ty),
+                span,
+            }),
+            _ => Err(TypeError::Unify(UnifyError::Mismatch {
+                expected: "order".into(),
+                found: format_ty(&ty),
+            })),
+        }
+    }
+
+    fn infer_in_op(
+        &mut self,
+        _env: &mut TypeEnv,
+        left: &Expr,
+        right: &Expr,
+        lt: Ty,
+        rt: Ty,
+    ) -> Result<Ty, TypeError> {
+        let r = self.ctx.apply(&rt);
+        if matches!(r, Ty::Str | Ty::StrSlice) {
+            unify(&mut self.ctx, &lt, &Ty::StrSlice).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span: left.span,
+            })?;
+            return Ok(Ty::Bool);
+        }
+        if let Ty::Named { name, args } = &r
+            && name == "vec"
+            && args.len() == 1
+        {
+            unify(&mut self.ctx, &lt, &args[0]).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span: left.span,
+            })?;
+            self.require_equality(&args[0], left.span)?;
+            return Ok(Ty::Bool);
+        }
+        Err(TypeError::InvalidInRhs { span: right.span })
+    }
+
+    fn expect_str_slice_arg(&mut self, env: &mut TypeEnv, e: &Expr) -> Result<(), TypeError> {
+        let t = self.infer_expr(env, e)?;
+        unify(&mut self.ctx, &t, &Ty::StrSlice).map_err(|err| TypeError::UnifyAt {
+            message: err.to_string(),
+            span: e.span,
+        })
+    }
+
+    fn infer_std_call(
+        &mut self,
+        env: &mut TypeEnv,
+        name: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Result<Option<Ty>, TypeError> {
+        macro_rules! arity {
+            ($n:expr) => {
+                if args.len() != $n {
+                    return Err(TypeError::Unify(UnifyError::Mismatch {
+                        expected: format!("{} arguments", $n),
+                        found: format!("{} arguments", args.len()),
+                    }));
+                }
+            };
+        }
+        match name {
+            "some" => {
+                arity!(1);
+                let v = self.infer_expr(env, &args[0])?;
+                let ret = Ty::Option(Box::new(self.ctx.apply(&v)));
+                Ok(Some(ret))
+            }
+            "none" => {
+                arity!(0);
+                let ret = Ty::Option(Box::new(self.ctx.fresh()));
+                Ok(Some(ret))
+            }
+            "contains" => {
+                arity!(2);
+                let bt = self.infer_expr(env, &args[0])?;
+                let b = self.ctx.apply(&bt);
+                if matches!(b, Ty::Str | Ty::StrSlice) {
+                    self.expect_str_slice_arg(env, &args[0])?;
+                    self.expect_str_slice_arg(env, &args[1])?;
+                    Ok(Some(Ty::Bool))
+                } else if let Ty::Named { name, args: va } = &b
+                    && name == "vec"
+                    && va.len() == 1
+                {
+                    let needle = self.infer_expr(env, &args[1])?;
+                    unify(&mut self.ctx, &needle, &va[0])?;
+                    self.require_equality(&va[0], span)?;
+                    Ok(Some(Ty::Bool))
+                } else {
+                    Err(TypeError::UnifyAt {
+                        message: "expected `str` or `vec<T>`".into(),
+                        span: args[0].span,
+                    })
+                }
+            }
+            "starts_with" | "ends_with" => {
+                arity!(2);
+                self.expect_str_slice_arg(env, &args[0])?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Bool))
+            }
+            "find" => {
+                arity!(2);
+                self.expect_str_slice_arg(env, &args[0])?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Option(Box::new(Ty::Int))))
+            }
+            "replace" | "trim" | "to_lower" | "to_upper" => {
+                if matches!(name, "replace") {
+                    arity!(3);
+                    self.expect_str_slice_arg(env, &args[0])?;
+                    self.expect_str_slice_arg(env, &args[1])?;
+                    self.expect_str_slice_arg(env, &args[2])?;
+                } else {
+                    arity!(1);
+                    self.expect_str_slice_arg(env, &args[0])?;
+                }
+                Ok(Some(Ty::Str))
+            }
+            "split" => {
+                arity!(2);
+                self.expect_str_slice_arg(env, &args[0])?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(vec_of(Ty::Str)))
+            }
+            "split_whitespace" | "lines" => {
+                arity!(1);
+                self.expect_str_slice_arg(env, &args[0])?;
+                Ok(Some(vec_of(Ty::Str)))
+            }
+            "eq_ignore_case" => {
+                arity!(2);
+                self.expect_str_slice_arg(env, &args[0])?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Bool))
+            }
+            "join" => {
+                arity!(2);
+                let bt = self.infer_expr(env, &args[0])?;
+                if let Ty::Named { name, args: va } = self.ctx.apply(&bt)
+                    && name == "vec"
+                    && va.len() == 1
+                {
+                    unify(&mut self.ctx, &va[0], &Ty::Str).map_err(|e| TypeError::UnifyAt {
+                        message: e.to_string(),
+                        span: args[0].span,
+                    })?;
+                } else {
+                    return Err(TypeError::UnifyAt {
+                        message: "expected `vec<str>`".into(),
+                        span: args[0].span,
+                    });
+                }
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Str))
+            }
+            "sort" | "dedup" => {
+                arity!(1);
+                let callee = name;
+                let bt = self.infer_expr(env, &args[0])?;
+                if let Ty::Named { name: vn, args: va } = self.ctx.apply(&bt)
+                    && vn == "vec"
+                    && va.len() == 1
+                {
+                    if callee == "sort" {
+                        self.require_order(&va[0], span)?;
+                    } else {
+                        self.require_equality(&va[0], span)?;
+                    }
+                }
+                Ok(Some(Ty::Unit))
+            }
+            "windows" => {
+                arity!(2);
+                let bt = self.infer_expr(env, &args[0])?;
+                let n = self.infer_expr(env, &args[1])?;
+                unify(&mut self.ctx, &n, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[1].span,
+                })?;
+                if let Ty::Named { name, args: va } = self.ctx.apply(&bt)
+                    && name == "vec"
+                    && va.len() == 1
+                {
+                    let elem = va[0].clone();
+                    Ok(Some(vec_of(vec_of(elem))))
+                } else {
+                    Ok(Some(vec_of(vec_of(self.ctx.fresh()))))
+                }
+            }
+            _ => Ok(None),
         }
     }
 

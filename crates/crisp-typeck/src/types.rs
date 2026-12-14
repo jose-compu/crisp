@@ -216,6 +216,8 @@ pub fn rust_op_bound(generic: &str, op: &str) -> String {
         "Sub" => format!("std::ops::Sub<Output = {generic}>"),
         "Mul" => format!("std::ops::Mul<Output = {generic}>"),
         "Div" => format!("std::ops::Div<Output = {generic}>"),
+        "PartialEq" => "std::cmp::PartialEq".to_string(),
+        "Ord" => "std::cmp::Ord".to_string(),
         other => other.to_string(),
     }
 }

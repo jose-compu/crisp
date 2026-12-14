@@ -72,9 +72,10 @@ fn issue_141_mut_index_write() {
 
 #[test]
 fn issue_144_harness_len_method() {
-    let tests = collect_tests(&fixture("issue_144_harness_len")).expect("collect #144");
-    let cir = CirBuilder::build_crate(&fixture("issue_144_harness_len")).expect("cir #144");
-    let emitted = emit_test_module_with_cir(&tests, Some(&cir));
+    let root = fixture("issue_144_harness_len");
+    let tests = collect_tests(&root).expect("collect #144");
+    let cir = CirBuilder::build_crate(&root).expect("cir #144");
+    let emitted = emit_test_module_with_cir(&root, &tests, Some(&cir));
     eprintln!("#144 tests:\n{emitted}");
     assert!(
         emitted.contains(".len()"),

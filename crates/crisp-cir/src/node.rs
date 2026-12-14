@@ -481,6 +481,13 @@ pub enum CirPat {
         args: Vec<CirPat>,
         span: Span,
     },
+    Some {
+        inner: Box<CirPat>,
+        span: Span,
+    },
+    None {
+        span: Span,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -513,6 +520,7 @@ pub enum CirBinOp {
     Ge,
     And,
     Or,
+    In,
 }
 
 impl CirBinOp {
@@ -527,7 +535,8 @@ impl CirBinOp {
             | CirBinOp::Lt
             | CirBinOp::Le
             | CirBinOp::Gt
-            | CirBinOp::Ge => 3,
+            | CirBinOp::Ge
+            | CirBinOp::In => 3,
             CirBinOp::And => 2,
             CirBinOp::Or => 1,
         }

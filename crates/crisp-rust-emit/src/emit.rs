@@ -1035,6 +1035,24 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
                 let _ = write!(out, ") as f64).powf((");
                 emit_expr(out, right, current_module, map);
                 let _ = write!(out, ") as f64)");
+            } else if *op == CirBinOp::In {
+                if expr_is_vec_container(right) {
+                    emit_vec_receiver(out, right, current_module, map);
+                    let _ = write!(out, ".iter().any(|e| e == &(");
+                    emit_expr(out, left, current_module, map);
+                    let _ = write!(out, "))");
+                } else {
+                    emit_str_receiver(out, right, current_module, map);
+                    let _ = write!(out, ".contains(");
+                    emit_call_arg(
+                        out,
+                        left,
+                        crisp_ownership::OwnershipMode::Borrow,
+                        current_module,
+                        map,
+                    );
+                    let _ = write!(out, ")");
+                }
             } else {
                 emit_binop_operand(out, left, *op, false, current_module, map);
                 let _ = write!(out, " {} ", binop_rust(*op));
@@ -1392,15 +1410,32 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
             }
         }
         CirExpr::Slice {
-            base, lo, hi, span, ..
+            base,
+            lo,
+            hi,
+            ty,
+            span,
         } => {
             map.record(out.len() as u32, *span);
-            emit_expr(out, base, current_module, map);
-            let _ = write!(out, "[(");
-            emit_expr(out, lo, current_module, map);
-            let _ = write!(out, ") as usize..(");
-            emit_expr(out, hi, current_module, map);
-            let _ = write!(out, ") as usize].to_vec()");
+            if cir_ty_is_vec(ty) {
+                emit_expr(out, base, current_module, map);
+                let _ = write!(out, "[(");
+                emit_expr(out, lo, current_module, map);
+                let _ = write!(out, ") as usize..(");
+                emit_expr(out, hi, current_module, map);
+                let _ = write!(out, ") as usize].to_vec()");
+            } else {
+                let _ = write!(out, "({{ let __s = ");
+                emit_str_expr(out, base, current_module, map);
+                let _ = write!(out, "; let __lo = ");
+                emit_expr(out, lo, current_module, map);
+                let _ = write!(out, "; let __hi = ");
+                emit_expr(out, hi, current_module, map);
+                let _ = write!(
+                    out,
+                    "; let __len = __s.len() as i64; if __lo < 0 || __hi < 0 || __lo > __hi || __hi > __len || !__s.is_char_boundary(__lo as usize) || !__s.is_char_boundary(__hi as usize) {{ return Err(CrispError::Thrown(\"str slice bounds\".into())); }} __s[__lo as usize..__hi as usize].to_string() }})"
+                );
+            }
         }
         CirExpr::IndexAssign {
             base,
@@ -1803,6 +1838,76 @@ fn emit_vec_receiver(
     }
 }
 
+fn emit_mut_vec_receiver(
+    out: &mut String,
+    expr: &CirExpr,
+    current_module: &str,
+    map: &mut EmitSourceMap,
+) {
+    match expr {
+        CirExpr::Borrow {
+            expr: inner,
+            mutable: true,
+            ..
+        } => emit_mut_vec_receiver(out, inner, current_module, map),
+        CirExpr::Borrow { expr: inner, .. } => {
+            let _ = write!(out, "&mut *");
+            emit_vec_receiver(out, inner, current_module, map);
+        }
+        CirExpr::Ident { name, span, .. } => {
+            map.record(out.len() as u32, *span);
+            let _ = write!(out, "{name}");
+        }
+        _ => emit_expr(out, expr, current_module, map),
+    }
+}
+
+fn emit_str_receiver(
+    out: &mut String,
+    expr: &CirExpr,
+    current_module: &str,
+    map: &mut EmitSourceMap,
+) {
+    match expr {
+        CirExpr::Borrow { expr: inner, .. } => emit_str_receiver(out, inner, current_module, map),
+        _ => emit_str_expr(out, expr, current_module, map),
+    }
+}
+
+fn emit_str_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut EmitSourceMap) {
+    match expr {
+        CirExpr::Str { value, span } => {
+            map.record(out.len() as u32, *span);
+            let _ = write!(out, "\"{}\"", escape_str(value));
+        }
+        _ => {
+            let _ = write!(out, "::std::convert::AsRef::<str>::as_ref(&(");
+            emit_expr(out, expr, current_module, map);
+            let _ = write!(out, "))");
+        }
+    }
+}
+
+fn cir_expr_value_ty(expr: &CirExpr) -> Option<&CirTy> {
+    match expr {
+        CirExpr::Ident { ty, .. } | CirExpr::BinOp { ty, .. } | CirExpr::Call { ty, .. } => {
+            Some(ty)
+        }
+        CirExpr::Borrow { expr: inner, .. } => cir_expr_value_ty(inner),
+        _ => None,
+    }
+}
+
+fn expr_is_vec_container(expr: &CirExpr) -> bool {
+    cir_expr_value_ty(expr).is_some_and(cir_ty_is_vec)
+}
+
+fn cir_call_first_arg_is_vec(args: &[crisp_cir::CirCallArg]) -> bool {
+    args.first()
+        .map(|a| expr_is_vec_container(&a.expr))
+        .unwrap_or(false)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_call_expr(
     out: &mut String,
@@ -1816,6 +1921,16 @@ fn emit_call_expr(
     current_module: &str,
     map: &mut EmitSourceMap,
 ) {
+    if callee == "some" && args.len() == 1 {
+        let _ = write!(out, "Some(");
+        emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+        let _ = write!(out, ")");
+        return;
+    }
+    if callee == "none" && args.is_empty() {
+        let _ = write!(out, "None");
+        return;
+    }
     if is_extern {
         let _ = write!(out, "{callee}(");
         for (i, arg) in args.iter().enumerate() {
@@ -1846,6 +1961,100 @@ fn emit_call_expr(
             "Vec::len" if !args.is_empty() => {
                 emit_vec_receiver(out, &args[0].expr, current_module, map);
                 let _ = write!(out, ".len() as i64");
+            }
+            "__crisp_starts_with" if args.len() >= 2 => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".starts_with(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ")");
+            }
+            "__crisp_ends_with" if args.len() >= 2 => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".ends_with(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ")");
+            }
+            "__crisp_contains" if args.len() >= 2 => {
+                if cir_call_first_arg_is_vec(args) {
+                    emit_vec_receiver(out, &args[0].expr, current_module, map);
+                    let _ = write!(out, ".iter().any(|e| *e == ");
+                    emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                    let _ = write!(out, ")");
+                } else {
+                    emit_str_receiver(out, &args[0].expr, current_module, map);
+                    let _ = write!(out, ".contains(");
+                    emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                    let _ = write!(out, ")");
+                }
+            }
+            "__crisp_find" if args.len() >= 2 => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".find(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ").map(|i| i as i64)");
+            }
+            "__crisp_replace" if args.len() >= 3 => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".replace(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ", ");
+                emit_call_arg(out, &args[2].expr, args[2].mode, current_module, map);
+                let _ = write!(out, ")");
+            }
+            "__crisp_trim" if !args.is_empty() => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".trim().to_string()");
+            }
+            "__crisp_split" if args.len() >= 2 => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".split(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ").map(|s| s.to_string()).collect::<Vec<_>>()");
+            }
+            "__crisp_split_whitespace" if !args.is_empty() => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(
+                    out,
+                    ".split_whitespace().map(|s| s.to_string()).collect::<Vec<_>>()"
+                );
+            }
+            "__crisp_lines" if !args.is_empty() => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".lines().map(|s| s.to_string()).collect::<Vec<_>>()");
+            }
+            "__crisp_to_lower" if !args.is_empty() => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".to_ascii_lowercase()");
+            }
+            "__crisp_to_upper" if !args.is_empty() => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".to_ascii_uppercase()");
+            }
+            "__crisp_eq_ignore_case" if args.len() >= 2 => {
+                emit_str_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".eq_ignore_ascii_case(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ")");
+            }
+            "__crisp_join" if args.len() >= 2 => {
+                emit_vec_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".join(");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ")");
+            }
+            "__crisp_sort" if !args.is_empty() => {
+                emit_mut_vec_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".sort()");
+            }
+            "__crisp_dedup" if !args.is_empty() => {
+                emit_mut_vec_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".dedup()");
+            }
+            "__crisp_windows" if args.len() >= 2 => {
+                emit_vec_receiver(out, &args[0].expr, current_module, map);
+                let _ = write!(out, ".windows((");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ") as usize).map(|w| w.to_vec()).collect::<Vec<_>>()");
             }
             "tokio::time::sleep" if !args.is_empty() => {
                 let _ = write!(
@@ -2165,6 +2374,14 @@ fn emit_pat(out: &mut String, pat: &CirPat, current_module: &str, map: &mut Emit
                 let _ = write!(out, ")");
             }
         }
+        CirPat::Some { inner, .. } => {
+            let _ = write!(out, "Some(");
+            emit_pat(out, inner, current_module, map);
+            let _ = write!(out, ")");
+        }
+        CirPat::None { .. } => {
+            let _ = write!(out, "None");
+        }
     }
 }
 
@@ -2289,6 +2506,7 @@ fn binop_rust(op: CirBinOp) -> &'static str {
         CirBinOp::Or => "||",
         CirBinOp::Pow => ".powf",
         CirBinOp::Concat => "+",
+        CirBinOp::In => "in",
     }
 }
 

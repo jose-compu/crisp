@@ -45,6 +45,9 @@ User-facing Crisp toolchain errors use codes in the `E00xx`–`E009x` range. Pre
 | E0060–E0062 | regions | Region assignment failures / wrapped ownership or type errors |
 | E0070–E0073 | errors / CIR / LSP | Fallibility set mismatches, or pipeline wrap of resolve/type/region/error |
 | E0096 | errors | Module constant initializer may throw — constants must not produce errors ([#185](https://github.com/jose-compu/crisp/issues/185)) |
+| E0097 | typeck | Type has no equality (`PartialEq`) — `contains`, `in`, `==` on `vec<T>`, `dedup` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
+| E0098 | typeck | Type has no order (`Ord`) — `sort` on `vec<T>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
+| E0099 | typeck | Right-hand side of `in` is not `str` or `vec<T>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
 | E0074 | resolve / CIR / LSP | Resolve error (also used as wrap code in several crates) |
 | E0080 | seal | `crisp.lock` drift or missing/stale sealed API entry — including a changed `pub` generic scheme (`identity<T: Clone>…`); regenerate lock or restore the pinned API ([#76](https://github.com/jose-compu/crisp/issues/76)) |
 | E0081 | tests | Runtime `cargo test` failed for injected tests |

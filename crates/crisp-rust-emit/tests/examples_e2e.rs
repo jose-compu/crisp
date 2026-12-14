@@ -80,6 +80,8 @@ const EXAMPLES: &[&str] = &[
     "cargo_name",
     "constants",
     "literal_braces",
+    "strings",
+    "vec_helpers",
 ];
 
 #[test]
@@ -160,6 +162,8 @@ fn examples_with_tests_pass_crpc_test() {
         "sealed",
         "workshop",
         "vec_ops",
+        "strings",
+        "vec_helpers",
         "unsafe_math",
         "fallible_chain",
         "inventory",
@@ -225,6 +229,8 @@ fn runnable_examples_build_and_run() {
         "ownership_demo",
         "inventory",
         "vec_ops",
+        "strings",
+        "vec_helpers",
         "fallible_chain",
         "async_spawn",
         "workshop",

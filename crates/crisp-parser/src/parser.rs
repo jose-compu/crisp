@@ -907,10 +907,14 @@ impl Parser {
 
     fn parse_equality(&mut self) -> Result<Expr, ParseError> {
         let mut left = self.parse_comparison()?;
-        while matches!(self.peek_kind(), TokenKind::EqEq | TokenKind::Ne) {
+        while matches!(
+            self.peek_kind(),
+            TokenKind::EqEq | TokenKind::Ne | TokenKind::Kw(Kw::In)
+        ) {
             let op = match self.advance().kind {
                 TokenKind::EqEq => BinaryOp::Eq,
                 TokenKind::Ne => BinaryOp::Ne,
+                TokenKind::Kw(Kw::In) => BinaryOp::In,
                 _ => unreachable!(),
             };
             let right = self.parse_comparison()?;
@@ -1738,6 +1742,21 @@ match (Name { field: value }) { ... }",
 
     fn parse_pat(&mut self) -> Result<Pat, ParseError> {
         let start = self.current_start();
+        if self.match_kw(Kw::None) {
+            return Ok(Pat {
+                kind: PatKind::OptionNone,
+                span: Span::new(start, self.previous_end()),
+            });
+        }
+        if self.match_kw(Kw::Some) {
+            self.expect(TokenKind::LParen)?;
+            let inner = self.parse_pat()?;
+            self.expect(TokenKind::RParen)?;
+            return Ok(Pat {
+                kind: PatKind::OptionSome(Box::new(inner)),
+                span: Span::new(start, self.previous_end()),
+            });
+        }
         if let TokenKind::Ident(name) = self.peek_kind()
             && name == "_"
         {

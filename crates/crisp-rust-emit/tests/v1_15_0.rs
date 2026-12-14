@@ -15,7 +15,10 @@ fn issue_186_bits_emit_shape() {
     let root = example("bits");
     let out = emit_to_target(&root).expect("emit bits");
     let main_rs = std::fs::read_to_string(out.out_dir.join("src/main.rs")).unwrap();
-    assert!(main_rs.contains("wrapping_mul") || main_rs.contains("*%"), "{main_rs}");
+    assert!(
+        main_rs.contains("wrapping_mul") || main_rs.contains("*%"),
+        "{main_rs}"
+    );
     assert!(
         main_rs.contains("__crisp_hex") || main_rs.contains("format!("),
         "{main_rs}"

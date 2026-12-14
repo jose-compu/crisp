@@ -325,6 +325,118 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "contains",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "contains",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "starts_with",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "starts_with",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "ends_with",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "ends_with",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "find",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "replace",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "replace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "trim",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "trim",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "split",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "split",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "split_whitespace",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "split_whitespace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "lines",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "lines",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_lower",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "to_lower",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_upper",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "to_upper",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "eq_ignore_case",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "eq_ignore_case",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "join",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "join",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "sort",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "sort",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "dedup",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "dedup",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "windows",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "windows",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -420,6 +532,22 @@ ResolvedCrate {
                 "cos",
                 "tanh",
                 "sqrt",
+                "contains",
+                "starts_with",
+                "ends_with",
+                "find",
+                "replace",
+                "trim",
+                "split",
+                "split_whitespace",
+                "lines",
+                "to_lower",
+                "to_upper",
+                "eq_ignore_case",
+                "join",
+                "sort",
+                "dedup",
+                "windows",
                 "Option",
                 "Result",
                 "String",
@@ -749,6 +877,118 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "contains",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "contains",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "starts_with",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "starts_with",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "ends_with",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "ends_with",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "find",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "replace",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "replace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "trim",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "trim",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "split",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "split",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "split_whitespace",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "split_whitespace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "lines",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "lines",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_lower",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "to_lower",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_upper",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "to_upper",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "eq_ignore_case",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "eq_ignore_case",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "join",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "join",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "sort",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "sort",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "dedup",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "dedup",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "windows",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "windows",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -844,6 +1084,22 @@ ResolvedCrate {
                 "cos",
                 "tanh",
                 "sqrt",
+                "contains",
+                "starts_with",
+                "ends_with",
+                "find",
+                "replace",
+                "trim",
+                "split",
+                "split_whitespace",
+                "lines",
+                "to_lower",
+                "to_upper",
+                "eq_ignore_case",
+                "join",
+                "sort",
+                "dedup",
+                "windows",
                 "Option",
                 "Result",
                 "String",
@@ -1173,6 +1429,118 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "contains",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "contains",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "starts_with",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "starts_with",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "ends_with",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "ends_with",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "find",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "replace",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "replace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "trim",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "trim",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "split",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "split",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "split_whitespace",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "split_whitespace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "lines",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "lines",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_lower",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "to_lower",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_upper",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "to_upper",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "eq_ignore_case",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "eq_ignore_case",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "join",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "join",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "sort",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "sort",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "dedup",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "dedup",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "windows",
+                    symbol: SymbolKey {
+                        module: "std.vec",
+                        name: "windows",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -1282,6 +1650,22 @@ ResolvedCrate {
                 "cos",
                 "tanh",
                 "sqrt",
+                "contains",
+                "starts_with",
+                "ends_with",
+                "find",
+                "replace",
+                "trim",
+                "split",
+                "split_whitespace",
+                "lines",
+                "to_lower",
+                "to_upper",
+                "eq_ignore_case",
+                "join",
+                "sort",
+                "dedup",
+                "windows",
                 "Option",
                 "Result",
                 "String",
@@ -1294,7 +1678,7 @@ ResolvedCrate {
             ],
         },
     ],
-    symbol_count: 54,
+    symbol_count: 70,
     rust_imports: [],
     warnings: [],
 }

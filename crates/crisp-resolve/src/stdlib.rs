@@ -124,6 +124,86 @@ pub fn std_functions() -> &'static [StdFn] {
             name: "sqrt",
             rust_path: "f64::sqrt",
         },
+        StdFn {
+            module: "std.string",
+            name: "contains",
+            rust_path: "__crisp_contains",
+        },
+        StdFn {
+            module: "std.string",
+            name: "starts_with",
+            rust_path: "__crisp_starts_with",
+        },
+        StdFn {
+            module: "std.string",
+            name: "ends_with",
+            rust_path: "__crisp_ends_with",
+        },
+        StdFn {
+            module: "std.string",
+            name: "find",
+            rust_path: "__crisp_find",
+        },
+        StdFn {
+            module: "std.string",
+            name: "replace",
+            rust_path: "__crisp_replace",
+        },
+        StdFn {
+            module: "std.string",
+            name: "trim",
+            rust_path: "__crisp_trim",
+        },
+        StdFn {
+            module: "std.string",
+            name: "split",
+            rust_path: "__crisp_split",
+        },
+        StdFn {
+            module: "std.string",
+            name: "split_whitespace",
+            rust_path: "__crisp_split_whitespace",
+        },
+        StdFn {
+            module: "std.string",
+            name: "lines",
+            rust_path: "__crisp_lines",
+        },
+        StdFn {
+            module: "std.string",
+            name: "to_lower",
+            rust_path: "__crisp_to_lower",
+        },
+        StdFn {
+            module: "std.string",
+            name: "to_upper",
+            rust_path: "__crisp_to_upper",
+        },
+        StdFn {
+            module: "std.string",
+            name: "eq_ignore_case",
+            rust_path: "__crisp_eq_ignore_case",
+        },
+        StdFn {
+            module: "std.vec",
+            name: "join",
+            rust_path: "__crisp_join",
+        },
+        StdFn {
+            module: "std.vec",
+            name: "sort",
+            rust_path: "__crisp_sort",
+        },
+        StdFn {
+            module: "std.vec",
+            name: "dedup",
+            rust_path: "__crisp_dedup",
+        },
+        StdFn {
+            module: "std.vec",
+            name: "windows",
+            rust_path: "__crisp_windows",
+        },
     ]
 }
 

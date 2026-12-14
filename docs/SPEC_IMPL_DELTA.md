@@ -56,6 +56,8 @@ This document records known differences between [CrispLang-SPECS-0.2.0.md](spec/
 | `cargo_name` | §18.2 | Optional `[package] cargo_name` sets only emitted `target/rust/Cargo.toml` `[package].name`; Crisp `name`, lock, CIR, `[[bin]]` / `[lib]` unchanged ([#177](https://github.com/jose-compu/crisp/issues/177), `examples/cargo_name`). |
 | Module constants | §2.7 | `NAME = expr` / `pub NAME = expr`: inferred in source order (forward refs / cycles are unknown names), importable via `use`; literal scalars and `str` emit Rust `const` (`&str`), other values `LazyLock`. Assign **E0095**, throwing initializer **E0096** ([#185](https://github.com/jose-compu/crisp/issues/185), `examples/constants`). |
 | Literal braces / raw strings | §2.7 | `{{` / `}}` are literal braces (single-line and `"""`); `r"…"` is verbatim, no interpolation; `r#"…"#` stays E0011 ([#181](https://github.com/jose-compu/crisp/issues/181), `examples/literal_braces`). |
+| Prelude `std.string` | §15 | Free functions: `contains`, `find`, `trim`, `split`, `lines`, ASCII case, `s[lo..hi]` owned slice with runtime bounds (**Thrown**); `some`/`none` option emit ([#183](https://github.com/jose-compu/crisp/issues/183), `examples/strings`). |
+| Prelude `std.vec` helpers | §15 | `contains`, `join`, `sort`, `dedup`, `windows`, `x in xs`, `vec` `==` with **E0097**/**E0098** ([#193](https://github.com/jose-compu/crisp/issues/193), `examples/vec_helpers`). |
 
 ## Tooling: `reveal` (§16) and LSP (§16.3)
 

@@ -4,7 +4,7 @@ use crate::set::{absorbs_all, catch_handled_set, declared_set_from_fn, thrown_er
 use crisp_ast::expr::{Block, Expr, ExprKind, Stmt};
 use crisp_ast::item::{FunctionDef, Item};
 use crisp_resolve::module::load_module_graph;
-use crisp_typeck::TypeChecker;
+use crisp_typeck::{Ty, TypeChecker, TypedCrate};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
@@ -53,7 +53,8 @@ impl ErrorPass {
         for _ in 0..max_iters {
             let mut changed = false;
             for (key, (module, def)) in &fn_defs {
-                let local = collect_local_errors(module, def, &fn_defs, &sigs, &rust_imports);
+                let local =
+                    collect_local_errors(module, def, &fn_defs, &sigs, &rust_imports, &typed);
                 let prev = sigs.get(key).cloned().unwrap_or_default();
                 if prev != local {
                     changed = true;
@@ -73,6 +74,7 @@ impl ErrorPass {
                 let mut errors = ErrorSet::new();
                 walk_expr(
                     &node.module_path,
+                    &typed,
                     &c.value,
                     &fn_defs,
                     &sigs,
@@ -168,10 +170,12 @@ fn collect_local_errors(
     fn_defs: &BTreeMap<String, (String, FunctionDef)>,
     callee_sigs: &BTreeMap<String, ErrorSet>,
     rust_imports: &HashSet<String>,
+    typed: &TypedCrate,
 ) -> ErrorSet {
     let mut out = ErrorSet::new();
     walk_expr(
         module,
+        typed,
         &def.body,
         fn_defs,
         callee_sigs,
@@ -183,6 +187,7 @@ fn collect_local_errors(
 
 fn walk_block(
     module: &str,
+    typed: &TypedCrate,
     block: &Block,
     fn_defs: &BTreeMap<String, (String, FunctionDef)>,
     callee_sigs: &BTreeMap<String, ErrorSet>,
@@ -190,15 +195,16 @@ fn walk_block(
     out: &mut ErrorSet,
 ) {
     for stmt in &block.stmts {
-        walk_stmt(module, stmt, fn_defs, callee_sigs, rust_imports, out);
+        walk_stmt(module, typed, stmt, fn_defs, callee_sigs, rust_imports, out);
     }
     if let Some(tail) = &block.tail {
-        walk_expr(module, tail, fn_defs, callee_sigs, rust_imports, out);
+        walk_expr(module, typed, tail, fn_defs, callee_sigs, rust_imports, out);
     }
 }
 
 fn walk_stmt(
     module: &str,
+    typed: &TypedCrate,
     stmt: &Stmt,
     fn_defs: &BTreeMap<String, (String, FunctionDef)>,
     callee_sigs: &BTreeMap<String, ErrorSet>,
@@ -206,15 +212,24 @@ fn walk_stmt(
     out: &mut ErrorSet,
 ) {
     match stmt {
-        Stmt::Expr(e) => walk_expr(module, e, fn_defs, callee_sigs, rust_imports, out),
+        Stmt::Expr(e) => walk_expr(module, typed, e, fn_defs, callee_sigs, rust_imports, out),
         Stmt::Bind { value, .. } | Stmt::Assign { value, .. } => {
-            walk_expr(module, value, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                value,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
         }
     }
 }
 
 fn walk_expr(
     module: &str,
+    typed: &TypedCrate,
     expr: &Expr,
     fn_defs: &BTreeMap<String, (String, FunctionDef)>,
     callee_sigs: &BTreeMap<String, ErrorSet>,
@@ -222,16 +237,24 @@ fn walk_expr(
     out: &mut ErrorSet,
 ) {
     match &expr.kind {
-        ExprKind::Block(b) => walk_block(module, b, fn_defs, callee_sigs, rust_imports, out),
+        ExprKind::Block(b) => walk_block(module, typed, b, fn_defs, callee_sigs, rust_imports, out),
         ExprKind::If {
             cond,
             then_branch,
             else_branch,
         } => {
-            walk_expr(module, cond, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, then_branch, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, cond, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                then_branch,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
             if let Some(e) = else_branch {
-                walk_expr(module, e, fn_defs, callee_sigs, rust_imports, out);
+                walk_expr(module, typed, e, fn_defs, callee_sigs, rust_imports, out);
             }
         }
         ExprKind::Throw(inner) => {
@@ -240,14 +263,30 @@ fn walk_expr(
             }
         }
         ExprKind::Try(inner) => {
-            walk_expr(module, inner, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                inner,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
             propagate_call_errors(module, inner, fn_defs, callee_sigs, out);
             propagate_rust_import_errors(inner, rust_imports, out);
             propagate_stdlib_os_errors(inner, out);
         }
         ExprKind::Catch { body, arms } => {
             let mut inner = ErrorSet::new();
-            walk_expr(module, body, fn_defs, callee_sigs, rust_imports, &mut inner);
+            walk_expr(
+                module,
+                typed,
+                body,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                &mut inner,
+            );
             let handled = catch_handled_set(arms);
             if absorbs_all(&handled) {
                 // all errors from body absorbed
@@ -256,93 +295,192 @@ fn walk_expr(
                 out.extend(&remaining);
             }
             for arm in arms {
-                walk_expr(module, &arm.body, fn_defs, callee_sigs, rust_imports, out);
+                walk_expr(
+                    module,
+                    typed,
+                    &arm.body,
+                    fn_defs,
+                    callee_sigs,
+                    rust_imports,
+                    out,
+                );
             }
         }
         ExprKind::Call { func, args } => {
-            walk_expr(module, func, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, func, fn_defs, callee_sigs, rust_imports, out);
             for arg in args {
-                walk_expr(module, arg, fn_defs, callee_sigs, rust_imports, out);
+                walk_expr(module, typed, arg, fn_defs, callee_sigs, rust_imports, out);
             }
             propagate_call_errors(module, func, fn_defs, callee_sigs, out);
             propagate_rust_import_errors(func, rust_imports, out);
             propagate_stdlib_os_errors(func, out);
         }
         ExprKind::MethodCall { receiver, args, .. } => {
-            walk_expr(module, receiver, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                receiver,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
             for arg in args {
-                walk_expr(module, arg, fn_defs, callee_sigs, rust_imports, out);
+                walk_expr(module, typed, arg, fn_defs, callee_sigs, rust_imports, out);
             }
         }
-        ExprKind::Bind { value, .. } => {
-            walk_expr(module, value, fn_defs, callee_sigs, rust_imports, out)
+        ExprKind::Bind { value, .. } => walk_expr(
+            module,
+            typed,
+            value,
+            fn_defs,
+            callee_sigs,
+            rust_imports,
+            out,
+        ),
+        ExprKind::Assign { value, .. } => walk_expr(
+            module,
+            typed,
+            value,
+            fn_defs,
+            callee_sigs,
+            rust_imports,
+            out,
+        ),
+        ExprKind::Return(Some(v)) => {
+            walk_expr(module, typed, v, fn_defs, callee_sigs, rust_imports, out)
         }
-        ExprKind::Assign { value, .. } => {
-            walk_expr(module, value, fn_defs, callee_sigs, rust_imports, out)
-        }
-        ExprKind::Return(Some(v)) => walk_expr(module, v, fn_defs, callee_sigs, rust_imports, out),
         ExprKind::Binary { left, right, .. } => {
-            walk_expr(module, left, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, right, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, left, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                right,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
         }
-        ExprKind::Unary { expr: inner, .. } => {
-            walk_expr(module, inner, fn_defs, callee_sigs, rust_imports, out)
-        }
-        ExprKind::Cast { expr: inner, .. } => {
-            walk_expr(module, inner, fn_defs, callee_sigs, rust_imports, out)
-        }
+        ExprKind::Unary { expr: inner, .. } => walk_expr(
+            module,
+            typed,
+            inner,
+            fn_defs,
+            callee_sigs,
+            rust_imports,
+            out,
+        ),
+        ExprKind::Cast { expr: inner, .. } => walk_expr(
+            module,
+            typed,
+            inner,
+            fn_defs,
+            callee_sigs,
+            rust_imports,
+            out,
+        ),
         ExprKind::Field { base, .. } => {
-            walk_expr(module, base, fn_defs, callee_sigs, rust_imports, out)
+            walk_expr(module, typed, base, fn_defs, callee_sigs, rust_imports, out)
         }
         ExprKind::Index { base, index } => {
-            walk_expr(module, base, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, index, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, base, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                index,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
         }
         ExprKind::Slice { base, lo, hi } => {
-            walk_expr(module, base, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, lo, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, hi, fn_defs, callee_sigs, rust_imports, out);
+            if typed
+                .expr_tys
+                .get(&expr.span)
+                .is_some_and(|t| matches!(t, Ty::Str | Ty::StrSlice))
+            {
+                out.insert("Thrown");
+            }
+            walk_expr(module, typed, base, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, lo, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, hi, fn_defs, callee_sigs, rust_imports, out);
         }
         ExprKind::IndexAssign { base, index, value } => {
-            walk_expr(module, base, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, index, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, value, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, base, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                index,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
+            walk_expr(
+                module,
+                typed,
+                value,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
         }
         ExprKind::Pipe { left, right } => {
-            walk_expr(module, left, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, right, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, left, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(
+                module,
+                typed,
+                right,
+                fn_defs,
+                callee_sigs,
+                rust_imports,
+                out,
+            );
         }
         ExprKind::StructLit { fields, .. } | ExprKind::ObjectLit { fields } => {
             for f in fields {
-                walk_expr(module, &f.value, fn_defs, callee_sigs, rust_imports, out);
+                walk_expr(
+                    module,
+                    typed,
+                    &f.value,
+                    fn_defs,
+                    callee_sigs,
+                    rust_imports,
+                    out,
+                );
             }
         }
         ExprKind::Str(parts) => {
             for part in &parts.0 {
                 if let crisp_ast::expr::StringPart::Expr(e) = part {
-                    walk_expr(module, e, fn_defs, callee_sigs, rust_imports, out);
+                    walk_expr(module, typed, e, fn_defs, callee_sigs, rust_imports, out);
                 }
             }
         }
         ExprKind::While { cond, body } => {
-            walk_expr(module, cond, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, body, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, cond, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, body, fn_defs, callee_sigs, rust_imports, out);
         }
         ExprKind::For { iter, body, .. } => {
-            walk_expr(module, iter, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, body, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, iter, fn_defs, callee_sigs, rust_imports, out);
+            walk_expr(module, typed, body, fn_defs, callee_sigs, rust_imports, out);
         }
         ExprKind::Loop(body)
         | ExprKind::Async(body)
         | ExprKind::Await(body)
         | ExprKind::Spawn(body)
         | ExprKind::Unsafe(body) => {
-            walk_expr(module, body, fn_defs, callee_sigs, rust_imports, out)
+            walk_expr(module, typed, body, fn_defs, callee_sigs, rust_imports, out)
         }
-        ExprKind::Break(Some(v)) => walk_expr(module, v, fn_defs, callee_sigs, rust_imports, out),
+        ExprKind::Break(Some(v)) => {
+            walk_expr(module, typed, v, fn_defs, callee_sigs, rust_imports, out)
+        }
         ExprKind::Break(None) | ExprKind::Continue => {}
         ExprKind::Lambda { body, .. } => {
-            walk_expr(module, body, fn_defs, callee_sigs, rust_imports, out)
+            walk_expr(module, typed, body, fn_defs, callee_sigs, rust_imports, out)
         }
         _ => {}
     }

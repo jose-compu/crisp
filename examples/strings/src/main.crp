@@ -1,0 +1,75 @@
+-- strings — std.string prelude (#183)
+
+sample() = "  Hello, 世界\nline2\n"
+
+test "contains empty pattern" = {
+    assert_eq(contains("ab", ""), true)
+}
+
+test "starts ends empty" = {
+    assert_eq(starts_with("x", ""), true)
+    assert_eq(ends_with("x", ""), true)
+}
+
+test "find some none" = {
+    s := sample()
+    i := match find(s, "世") {
+        some(off) -> off
+        none -> -1
+    }
+    assert_eq(i, 9)
+}
+
+test "find miss" = {
+    miss := match find("abc", "z") {
+        some(i) -> i
+        none -> -1
+    }
+    assert_eq(miss, -1)
+}
+
+test "replace all" = {
+    assert_eq(replace("a-a", "a", "b"), "b-b")
+}
+
+test "trim unicode" = {
+    assert_eq(trim("  a b  "), "a b")
+}
+
+test "split keeps empties" = {
+    xs := split("a,,b", ",")
+    assert_eq(len(xs), 3)
+    assert_eq(xs[1], "")
+}
+
+test "split whitespace" = {
+    ws := split_whitespace("  a  b ")
+    assert_eq(len(ws), 2)
+    assert_eq(join(ws, ","), "a,b")
+}
+
+test "lines no trailing empty" = {
+    ls := lines("a\nb\n")
+    assert_eq(len(ls), 2)
+}
+
+test "ascii case" = {
+    assert_eq(to_lower("AbC"), "abc")
+    assert_eq(to_upper("AbC"), "ABC")
+    assert_eq(eq_ignore_case("AbC", "aBc"), true)
+    assert_eq(eq_ignore_case("İ", "i"), false)
+}
+
+test "str slice" = {
+    s := "hello"
+    assert_eq(s[1..4], "ell")
+    assert_eq(s[2..2], "")
+}
+
+test "in str" = {
+    assert_eq("ell" in "hello", true)
+}
+
+pub main() = {
+    print("strings-ok")
+}

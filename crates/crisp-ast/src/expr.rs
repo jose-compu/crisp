@@ -219,6 +219,8 @@ pub enum BinaryOp {
     Shl,
     Shr,
     Concat,
+    /// `x in xs` / `pat in s` (#193).
+    In,
 }
 
 impl BinaryOp {
@@ -237,7 +239,8 @@ impl BinaryOp {
             | BinaryOp::Lt
             | BinaryOp::Le
             | BinaryOp::Gt
-            | BinaryOp::Ge => 2,
+            | BinaryOp::Ge
+            | BinaryOp::In => 2,
             BinaryOp::And => 1,
             BinaryOp::Or => 0,
         }

@@ -183,7 +183,7 @@ fn issue_114_harness_matches_cir_ownership() {
     let root = fixture("issue_114_harness");
     let cir = CirBuilder::build_crate(&root).expect("cir #114");
     let tests = collect_tests(&root).expect("collect #114");
-    let emitted = emit_test_module_with_cir(&tests, Some(&cir));
+    let emitted = emit_test_module_with_cir(&root, &tests, Some(&cir));
     eprintln!("#114 tests:\n{emitted}");
     assert!(
         emitted.contains("hold_0d(unburnt_yt()") && !emitted.contains("hold_0d(&unburnt_yt()"),

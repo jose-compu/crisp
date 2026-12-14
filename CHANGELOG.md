@@ -9,6 +9,18 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.14.0] — 2026-12-14
+
+### Added
+
+- **Prelude `std.string`:** `contains`, `starts_with`, `ends_with`, `find` (`?int` via `some`/`none` patterns), `replace`, `trim`, `split`, `split_whitespace`, `lines`, `join`, ASCII `to_lower` / `to_upper` / `eq_ignore_case`. Byte range `s[lo..hi]` returns owned `str` and throws on bad UTF-8 bounds (**Thrown**). `x in s` is `contains` ([#183](https://github.com/jose-compu/crisp/issues/183)). See `examples/strings`.
+- **Prelude `std.vec`:** `contains`, `join`, in-place `sort` / `dedup`, `windows`, `x in xs`, and `==` with equality checking ([#193](https://github.com/jose-compu/crisp/issues/193)). See `examples/vec_helpers`.
+- Diagnostics **E0097** (no equality), **E0098** (no order), **E0099** (invalid `in` rhs).
+
+### Changed
+
+- `some(v)` / `none` calls and `some(pat)` / `none` match patterns emit Rust `Option` (minimal support for `find`).
+
 ## [1.13.0] — 2026-12-13
 
 ### Added

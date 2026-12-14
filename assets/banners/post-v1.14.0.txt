@@ -1,0 +1,13 @@
+Crisp v1.14.0 adds string and vec operations to the prelude.
+
+`contains`, `starts_with`, `ends_with`, `find`, `replace`, `trim`, `split`, `lines`, and ASCII case lower to the matching `str` methods. A byte range `s[lo..hi]` returns an owned string and throws if the bounds are negative, out of order, out of range, or not on a UTF-8 character boundary. Vec ranges are unchanged and still copy.
+
+Vec values gain `contains`, `join`, `sort`, `dedup`, and `windows`. `x in xs` is `contains`. Two vecs compare with `==`. `sort` and `dedup` update the vec in place. Case conversion is ASCII, the same rule as the lacan-scan wrappers this is meant to replace.
+
+```
+cargo install crisp-lang --locked
+```
+
+Full notes: https://github.com/jose-compu/crisp/releases/tag/v1.14.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

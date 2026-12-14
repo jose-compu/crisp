@@ -1,0 +1,5 @@
+headline: Search and slice strings, and query a vec
+benefit1: contains, find, trim, split, and ASCII case
+benefit2: a bad UTF-8 slice throws; vec slices still copy
+benefit3: contains, join, sort, dedup, windows, and x in xs
+tagline: Crisp Programming Language · v1.14.0

@@ -69,6 +69,8 @@ fn parse_all_examples() {
         "closures",
         "constants",
         "literal_braces",
+        "strings",
+        "vec_helpers",
     ] {
         eprintln!("=== {name} ===");
         parse_crate(name);

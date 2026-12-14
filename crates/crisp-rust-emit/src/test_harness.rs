@@ -6,6 +6,7 @@ use crate::pipeline::{PipelineError, analyze_and_build_cir};
 use crate::project::{with_emit_dir_lock, write_cargo_project_unlocked};
 use crate::seal::verify_sealed_api;
 use anyhow::{Context, Result};
+use crisp_ast::Span;
 use crisp_ast::expr::{Block, Expr, ExprKind, Stmt};
 use crisp_ast::item::{Item, TestDef};
 use crisp_ast::pat::PatKind;
@@ -13,9 +14,9 @@ use crisp_cir::{CirConstStorage, CirCrate, CirFunction, CirItem, CirTy};
 use crisp_manifest::{read_manifest, resolve_dependencies};
 use crisp_ownership::OwnershipMode;
 use crisp_resolve::module::load_module_graph;
-use crisp_resolve::stdlib::std_rust_path;
-use crisp_typeck::TypeChecker;
-use std::collections::{BTreeMap, HashSet};
+use crisp_resolve::stdlib::std_functions;
+use crisp_typeck::{Ty, TypeChecker};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 use std::path::Path;
 use thiserror::Error;
@@ -75,22 +76,30 @@ fn collected_from(module: &str, t: &TestDef, compile_fail: bool) -> CollectedTes
 }
 
 pub fn emit_test_module(tests: &[CollectedTest]) -> String {
-    emit_test_module_with_cir(tests, None)
+    emit_test_module_with_cir(Path::new("."), tests, None)
 }
 
 /// Same as [`emit_test_module`], but argument `&` follows CIR ownership modes
 /// (`emit_call_arg`) instead of the old AST heuristic (#114).
-pub fn emit_test_module_with_cir(tests: &[CollectedTest], cir: Option<&CirCrate>) -> String {
-    emit_tests_by_module(tests, cir)
+pub fn emit_test_module_with_cir(
+    crate_root: &Path,
+    tests: &[CollectedTest],
+    cir: Option<&CirCrate>,
+) -> String {
+    emit_tests_by_module(crate_root, tests, cir)
         .into_values()
         .collect::<Vec<_>>()
         .join("")
 }
 
 fn emit_tests_by_module(
+    crate_root: &Path,
     tests: &[CollectedTest],
     cir: Option<&CirCrate>,
 ) -> BTreeMap<String, String> {
+    let expr_tys = TypeChecker::check_crate(crate_root)
+        .ok()
+        .map(|t| t.expr_tys);
     let mut grouped: BTreeMap<String, Vec<&CollectedTest>> = BTreeMap::new();
     for t in tests.iter().filter(|t| !t.compile_fail) {
         grouped.entry(t.module.clone()).or_default().push(t);
@@ -109,6 +118,7 @@ fn emit_tests_by_module(
             let ctx = HarnessCtx {
                 cir,
                 module: &t.module,
+                expr_tys: expr_tys.as_ref(),
             };
             let _ = writeln!(src, "    #[test]");
             let _ = writeln!(src, "    fn {fn_name}() {{");
@@ -124,6 +134,7 @@ fn emit_tests_by_module(
 struct HarnessCtx<'a> {
     cir: Option<&'a CirCrate>,
     module: &'a str,
+    expr_tys: Option<&'a HashMap<Span, Ty>>,
 }
 
 impl HarnessCtx<'_> {
@@ -367,6 +378,130 @@ fn harness_walk_index_assign(expr: &Expr, names: &mut HashSet<String>) {
     }
 }
 
+fn prelude_rust_path(name: &str) -> Option<&'static str> {
+    std_functions()
+        .iter()
+        .find(|f| f.name == name)
+        .map(|f| f.rust_path)
+}
+
+fn emit_pat_for_test(ctx: &HarnessCtx<'_>, pat: &crisp_ast::pat::Pat) -> String {
+    match &pat.kind {
+        PatKind::Wildcard => "_".into(),
+        PatKind::Ident(id) => id.name.clone(),
+        PatKind::OptionSome(inner) => format!("Some({})", emit_pat_for_test(ctx, inner)),
+        PatKind::OptionNone => "None".into(),
+        PatKind::Literal(e) => emit_expr(ctx, e),
+        _ => "_".into(),
+    }
+}
+
+fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -> Option<String> {
+    if name == "some" && args.len() == 1 {
+        return Some(format!("Some({})", emit_expr(ctx, &args[0])));
+    }
+    if name == "none" && args.is_empty() {
+        return Some("None".into());
+    }
+    let path = prelude_rust_path(name)?;
+    Some(match path {
+        "__crisp_starts_with" if args.len() >= 2 => format!(
+            "{}.starts_with({})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_ends_with" if args.len() >= 2 => format!(
+            "{}.ends_with({})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_contains" if args.len() >= 2 => {
+            let a0 = &args[0];
+            let vecish = matches!(a0.kind, ExprKind::Array(_))
+                || matches!(
+                    &a0.kind,
+                    ExprKind::Call { func, .. }
+                        if matches!(&func.kind, ExprKind::Ident(id) if id.name == "new")
+                )
+                || ctx
+                    .expr_tys
+                    .and_then(|m| m.get(&a0.span))
+                    .is_some_and(|t| matches!(t, Ty::Named { name, .. } if name == "vec"));
+            if vecish {
+                format!(
+                    "{}.iter().any(|e| e == &({}))",
+                    emit_expr(ctx, a0),
+                    emit_expr(ctx, &args[1])
+                )
+            } else {
+                format!(
+                    "{}.contains({})",
+                    emit_expr(ctx, a0),
+                    emit_expr(ctx, &args[1])
+                )
+            }
+        }
+        "__crisp_find" if args.len() >= 2 => format!(
+            "{}.find({}).map(|i| i as i64)",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_replace" if args.len() >= 3 => format!(
+            "{}.replace({}, {})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1]),
+            emit_expr(ctx, &args[2])
+        ),
+        "__crisp_trim" if !args.is_empty() => {
+            format!("{}.trim().to_string()", emit_expr(ctx, &args[0]))
+        }
+        "__crisp_split" if args.len() >= 2 => format!(
+            "{}.split({}).map(|s| s.to_string()).collect::<Vec<_>>()",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_split_whitespace" if !args.is_empty() => format!(
+            "{}.split_whitespace().map(|s| s.to_string()).collect::<Vec<_>>()",
+            emit_expr(ctx, &args[0])
+        ),
+        "__crisp_lines" if !args.is_empty() => format!(
+            "{}.lines().map(|s| s.to_string()).collect::<Vec<_>>()",
+            emit_expr(ctx, &args[0])
+        ),
+        "__crisp_to_lower" if !args.is_empty() => {
+            format!("{}.to_ascii_lowercase()", emit_expr(ctx, &args[0]))
+        }
+        "__crisp_to_upper" if !args.is_empty() => {
+            format!("{}.to_ascii_uppercase()", emit_expr(ctx, &args[0]))
+        }
+        "__crisp_eq_ignore_case" if args.len() >= 2 => format!(
+            "{}.eq_ignore_ascii_case({})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_join" if args.len() >= 2 => format!(
+            "{}.join({})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_sort" if !args.is_empty() => format!("{}.sort()", emit_expr(ctx, &args[0])),
+        "__crisp_dedup" if !args.is_empty() => format!("{}.dedup()", emit_expr(ctx, &args[0])),
+        "__crisp_windows" if args.len() >= 2 => format!(
+            "{}.windows({} as usize).map(|w| w.to_vec()).collect::<Vec<_>>()",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "Vec::new" => "Vec::new()".into(),
+        "Vec::push" if args.len() >= 2 => format!(
+            "{}.push({})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "Vec::len" if !args.is_empty() => format!("{}.len() as i64", emit_expr(ctx, &args[0])),
+        _ => return None,
+    })
+}
+
 fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
     if let Some(lifted) = crisp_ast::lift_holes(expr) {
         return emit_expr(ctx, &lifted);
@@ -453,22 +588,9 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                 return emit_assert_eq(args, &arg_strs);
             }
             if let ExprKind::Ident(id) = &func.kind
-                && let Some(path) = std_rust_path("std.vec", &id.name)
+                && let Some(out) = emit_prelude_call_for_test(ctx, &id.name, args)
             {
-                match path {
-                    "Vec::new" => return "Vec::new()".into(),
-                    "Vec::push" if args.len() >= 2 => {
-                        return format!(
-                            "{}.push({})",
-                            emit_expr(ctx, &args[0]),
-                            emit_expr(ctx, &args[1])
-                        );
-                    }
-                    "Vec::len" if !args.is_empty() => {
-                        return format!("{}.len() as i64", emit_expr(ctx, &args[0]));
-                    }
-                    _ => {}
-                }
+                return out;
             }
             // Known serde_json stubs (#55 / #166): match production emit (&Value, absorb Result).
             if let ExprKind::Ident(id) = &func.kind
@@ -525,8 +647,28 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                 crisp_ast::expr::BinaryOp::Ge => ">=",
                 crisp_ast::expr::BinaryOp::And => "&&",
                 crisp_ast::expr::BinaryOp::Or => "||",
+                crisp_ast::expr::BinaryOp::In => "in",
                 _ => "+",
             };
+            if matches!(op, crisp_ast::expr::BinaryOp::In) {
+                let rhs = right.as_ref();
+                if ctx
+                    .expr_tys
+                    .and_then(|m| m.get(&rhs.span))
+                    .is_some_and(|t| matches!(t, Ty::Named { name, .. } if name == "vec"))
+                {
+                    return format!(
+                        "{}.iter().any(|e| e == &({}))",
+                        emit_expr(ctx, right),
+                        emit_expr(ctx, left)
+                    );
+                }
+                return format!(
+                    "{}.contains({})",
+                    emit_expr(ctx, right),
+                    emit_expr(ctx, left)
+                );
+            }
             if matches!(op, crisp_ast::expr::BinaryOp::Pow) {
                 format!(
                     "(({}) as f64).powf(({}) as f64)",
@@ -634,12 +776,37 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             )
         }
         ExprKind::Slice { base, lo, hi } => {
-            format!(
-                "{}[({}) as usize..({}) as usize].to_vec()",
-                emit_expr(ctx, base),
-                emit_expr(ctx, lo),
-                emit_expr(ctx, hi)
-            )
+            if ctx
+                .expr_tys
+                .and_then(|m| m.get(&expr.span))
+                .is_some_and(|t| matches!(t, Ty::Str | Ty::StrSlice))
+            {
+                format!(
+                    "({{ let __s = {}; let __lo = {}; let __hi = {}; let __len = __s.len() as i64; if __lo < 0 || __hi < 0 || __lo > __hi || __hi > __len || !__s.is_char_boundary(__lo as usize) || !__s.is_char_boundary(__hi as usize) {{ panic!(\"str slice bounds\"); }} __s[__lo as usize..__hi as usize].to_string() }})",
+                    emit_expr(ctx, base),
+                    emit_expr(ctx, lo),
+                    emit_expr(ctx, hi)
+                )
+            } else {
+                format!(
+                    "{}[({}) as usize..({}) as usize].to_vec()",
+                    emit_expr(ctx, base),
+                    emit_expr(ctx, lo),
+                    emit_expr(ctx, hi)
+                )
+            }
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            let mut s = format!("match {} {{", emit_expr(ctx, scrutinee));
+            for arm in arms {
+                s.push(' ');
+                s.push_str(&emit_pat_for_test(ctx, &arm.pat));
+                s.push_str(" => ");
+                s.push_str(&emit_expr(ctx, &arm.body));
+                s.push(',');
+            }
+            s.push_str(" }");
+            s
         }
         ExprKind::IndexAssign { base, index, value } => format!(
             "{}[({}) as usize] = {}",
@@ -794,7 +961,7 @@ pub fn run_tests(crate_root: &Path) -> Result<TestRunReport, TestHarnessError> {
 
     with_emit_dir_lock(crate_root, || {
         let cir = analyze_and_build_cir(crate_root)?;
-        let tests_by_module = emit_tests_by_module(&tests, Some(&cir));
+        let tests_by_module = emit_tests_by_module(crate_root, &tests, Some(&cir));
         let emitted_tests = tests_by_module
             .values()
             .cloned()

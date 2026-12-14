@@ -1,0 +1,37 @@
+-- vec_helpers — std.vec prelude (#193)
+
+test "contains" = {
+    assert_eq(contains([1], 99), false)
+    assert_eq(contains([1, 2], 2), true)
+}
+
+test "in xs" = {
+    assert_eq(2 in [1, 2, 3], true)
+    assert_eq(9 in [1, 2, 3], false)
+}
+
+test "join borrowed" = {
+    parts := ["a", "b"]
+    assert_eq(join(parts, "-"), "a-b")
+}
+
+test "sort dedup" = {
+    xs := [3, 1, 2, 2]
+    sort(xs)
+    assert_eq(xs, [1, 2, 2, 3])
+    dedup(xs)
+    assert_eq(xs, [1, 2, 3])
+}
+
+test "windows large n" = {
+    ws := windows([1, 2], 5)
+    assert_eq(len(ws), 0)
+}
+
+test "vec eq" = {
+    assert_eq([1, 2], [1, 2])
+}
+
+pub main() = {
+    print("vec-helpers-ok")
+}

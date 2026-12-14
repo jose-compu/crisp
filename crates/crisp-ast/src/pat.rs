@@ -30,6 +30,10 @@ pub enum PatKind {
         inner: Box<Pat>,
         ty: Type,
     },
+    /// `some(pat)` option pattern for `?T` (#183).
+    OptionSome(Box<Pat>),
+    /// `none` option pattern.
+    OptionNone,
 }
 
 #[derive(Debug, Clone, PartialEq)]

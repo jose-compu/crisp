@@ -87,6 +87,76 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "u8",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u16",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u32",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u64",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u128",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u128",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i8",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i16",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i16",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i32",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i32",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i64",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i64",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i128",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i128",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "log",
                     symbol: SymbolKey {
                         module: "std.prelude",
@@ -119,6 +189,13 @@ ResolvedCrate {
                     symbol: SymbolKey {
                         module: "std.prelude",
                         name: "assert_eq",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "hex",
                     },
                 },
                 ResolvedBinding {
@@ -437,6 +514,244 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "hex",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "hex",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "chars",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "chars",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "code",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "code",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "from_code",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "from_code",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_ascii",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_ascii",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_alphanumeric",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_alphanumeric",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_whitespace",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_whitespace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_control",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_control",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "regex",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "regex",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_match",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "is_match",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find_line",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "find_line",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "replace_all",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "replace_all",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "parse_json",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "parse_json",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "get",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "set",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "set",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "push",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "push",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "len",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "len",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_json",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "to_json",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_json_pretty",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "to_json_pretty",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_escape",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_escape",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "walk",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "walk",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "metadata",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "metadata",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "basename",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "basename",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "extension",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "extension",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "dirname",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "dirname",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "strip_prefix",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "strip_prefix",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "canonicalize",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "canonicalize",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "normalize_slashes",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "normalize_slashes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "argv",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "argv",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "exit",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "exit",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "eprint",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "eprint",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "pkg_version",
+                    symbol: SymbolKey {
+                        module: "std.env",
+                        name: "pkg_version",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "run",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "run",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "run_capped",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "run_capped",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -498,11 +813,22 @@ ResolvedCrate {
                 "vec",
                 "map",
                 "set",
+                "u8",
+                "u16",
+                "u32",
+                "u64",
+                "u128",
+                "i8",
+                "i16",
+                "i32",
+                "i64",
+                "i128",
                 "log",
                 "print",
                 "some",
                 "none",
                 "assert_eq",
+                "hex",
                 "Show",
                 "Eq",
                 "Ord",
@@ -548,6 +874,40 @@ ResolvedCrate {
                 "sort",
                 "dedup",
                 "windows",
+                "hex",
+                "chars",
+                "code",
+                "from_code",
+                "is_ascii",
+                "is_alphanumeric",
+                "is_whitespace",
+                "is_control",
+                "regex",
+                "is_match",
+                "find_line",
+                "replace_all",
+                "parse_json",
+                "get",
+                "set",
+                "push",
+                "len",
+                "to_json",
+                "to_json_pretty",
+                "json_escape",
+                "walk",
+                "metadata",
+                "basename",
+                "extension",
+                "dirname",
+                "strip_prefix",
+                "canonicalize",
+                "normalize_slashes",
+                "argv",
+                "exit",
+                "eprint",
+                "pkg_version",
+                "run",
+                "run_capped",
                 "Option",
                 "Result",
                 "String",
@@ -639,6 +999,76 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "u8",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u16",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u32",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u64",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u128",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u128",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i8",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i16",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i16",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i32",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i32",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i64",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i64",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i128",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i128",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "log",
                     symbol: SymbolKey {
                         module: "std.prelude",
@@ -671,6 +1101,13 @@ ResolvedCrate {
                     symbol: SymbolKey {
                         module: "std.prelude",
                         name: "assert_eq",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "hex",
                     },
                 },
                 ResolvedBinding {
@@ -989,6 +1426,244 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "hex",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "hex",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "chars",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "chars",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "code",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "code",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "from_code",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "from_code",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_ascii",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_ascii",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_alphanumeric",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_alphanumeric",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_whitespace",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_whitespace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_control",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_control",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "regex",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "regex",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_match",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "is_match",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find_line",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "find_line",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "replace_all",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "replace_all",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "parse_json",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "parse_json",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "get",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "set",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "set",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "push",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "push",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "len",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "len",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_json",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "to_json",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_json_pretty",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "to_json_pretty",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_escape",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_escape",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "walk",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "walk",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "metadata",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "metadata",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "basename",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "basename",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "extension",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "extension",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "dirname",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "dirname",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "strip_prefix",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "strip_prefix",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "canonicalize",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "canonicalize",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "normalize_slashes",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "normalize_slashes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "argv",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "argv",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "exit",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "exit",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "eprint",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "eprint",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "pkg_version",
+                    symbol: SymbolKey {
+                        module: "std.env",
+                        name: "pkg_version",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "run",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "run",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "run_capped",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "run_capped",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -1050,11 +1725,22 @@ ResolvedCrate {
                 "vec",
                 "map",
                 "set",
+                "u8",
+                "u16",
+                "u32",
+                "u64",
+                "u128",
+                "i8",
+                "i16",
+                "i32",
+                "i64",
+                "i128",
                 "log",
                 "print",
                 "some",
                 "none",
                 "assert_eq",
+                "hex",
                 "Show",
                 "Eq",
                 "Ord",
@@ -1100,6 +1786,40 @@ ResolvedCrate {
                 "sort",
                 "dedup",
                 "windows",
+                "hex",
+                "chars",
+                "code",
+                "from_code",
+                "is_ascii",
+                "is_alphanumeric",
+                "is_whitespace",
+                "is_control",
+                "regex",
+                "is_match",
+                "find_line",
+                "replace_all",
+                "parse_json",
+                "get",
+                "set",
+                "push",
+                "len",
+                "to_json",
+                "to_json_pretty",
+                "json_escape",
+                "walk",
+                "metadata",
+                "basename",
+                "extension",
+                "dirname",
+                "strip_prefix",
+                "canonicalize",
+                "normalize_slashes",
+                "argv",
+                "exit",
+                "eprint",
+                "pkg_version",
+                "run",
+                "run_capped",
                 "Option",
                 "Result",
                 "String",
@@ -1191,6 +1911,76 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "u8",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u16",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u32",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u64",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u128",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "u128",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i8",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i16",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i16",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i32",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i32",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i64",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i64",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "i128",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "i128",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "log",
                     symbol: SymbolKey {
                         module: "std.prelude",
@@ -1223,6 +2013,13 @@ ResolvedCrate {
                     symbol: SymbolKey {
                         module: "std.prelude",
                         name: "assert_eq",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "hex",
                     },
                 },
                 ResolvedBinding {
@@ -1541,6 +2338,244 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "hex",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "hex",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "chars",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "chars",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "code",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "code",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "from_code",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "from_code",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_ascii",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_ascii",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_alphanumeric",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_alphanumeric",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_whitespace",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_whitespace",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_control",
+                    symbol: SymbolKey {
+                        module: "std.char",
+                        name: "is_control",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "regex",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "regex",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_match",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "is_match",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find_line",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "find_line",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "replace_all",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "replace_all",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "parse_json",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "parse_json",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "get",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "set",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "set",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "push",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "push",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "len",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "len",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_json",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "to_json",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_json_pretty",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "to_json_pretty",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_escape",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_escape",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "walk",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "walk",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "metadata",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "metadata",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "basename",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "basename",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "extension",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "extension",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "dirname",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "dirname",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "strip_prefix",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "strip_prefix",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "canonicalize",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "canonicalize",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "normalize_slashes",
+                    symbol: SymbolKey {
+                        module: "std.path",
+                        name: "normalize_slashes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "argv",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "argv",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "exit",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "exit",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "eprint",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "eprint",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "pkg_version",
+                    symbol: SymbolKey {
+                        module: "std.env",
+                        name: "pkg_version",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "run",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "run",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "run_capped",
+                    symbol: SymbolKey {
+                        module: "std.process",
+                        name: "run_capped",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -1616,11 +2651,22 @@ ResolvedCrate {
                 "vec",
                 "map",
                 "set",
+                "u8",
+                "u16",
+                "u32",
+                "u64",
+                "u128",
+                "i8",
+                "i16",
+                "i32",
+                "i64",
+                "i128",
                 "log",
                 "print",
                 "some",
                 "none",
                 "assert_eq",
+                "hex",
                 "Show",
                 "Eq",
                 "Ord",
@@ -1666,6 +2712,40 @@ ResolvedCrate {
                 "sort",
                 "dedup",
                 "windows",
+                "hex",
+                "chars",
+                "code",
+                "from_code",
+                "is_ascii",
+                "is_alphanumeric",
+                "is_whitespace",
+                "is_control",
+                "regex",
+                "is_match",
+                "find_line",
+                "replace_all",
+                "parse_json",
+                "get",
+                "set",
+                "push",
+                "len",
+                "to_json",
+                "to_json_pretty",
+                "json_escape",
+                "walk",
+                "metadata",
+                "basename",
+                "extension",
+                "dirname",
+                "strip_prefix",
+                "canonicalize",
+                "normalize_slashes",
+                "argv",
+                "exit",
+                "eprint",
+                "pkg_version",
+                "run",
+                "run_capped",
                 "Option",
                 "Result",
                 "String",
@@ -1678,7 +2758,7 @@ ResolvedCrate {
             ],
         },
     ],
-    symbol_count: 70,
+    symbol_count: 114,
     rust_imports: [],
     warnings: [],
 }

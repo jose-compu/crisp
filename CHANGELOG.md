@@ -9,6 +9,22 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.15.0] — 2026-12-14
+
+### Added
+
+- **Bitwise and fixed-width integers** ([#186](https://github.com/jose-compu/crisp/issues/186)): `&&&`, `|||`, `^^^`, `<<`, `>>`, `~`, wrapping `+%` / `-%` / `*%`, prelude `u8`..`u128` and `i8`..`i128`, `hex(n, width)`, `char` literals vs lifetimes, diagnostics **E0100** / **E0101**. See `examples/bits`.
+- **`std.char`:** `chars`, `code`, `from_code`, `is_ascii`, `is_alphanumeric`, `is_whitespace`, `is_control` ([#187](https://github.com/jose-compu/crisp/issues/187)). See `examples/unicode`.
+- **`std.regex`:** `regex`, `is_match`, `find_line`, `replace_all`; literal patterns hoist to `LazyLock` statics; **E0102**; `regex` crate injection ([#184](https://github.com/jose-compu/crisp/issues/184)). See `examples/regex`.
+- **`std.json`:** `parse_json`, `get`, `set`, `push`, `len`, `to_json`, `to_json_pretty`, `json_escape` with `serde_json` injection; `len` / `push` disambiguated from `std.vec` ([#191](https://github.com/jose-compu/crisp/issues/191), [#169](https://github.com/jose-compu/crisp/issues/169)). See `examples/json_rw`.
+- **`std.fs` / `std.path`:** `walk`, `metadata`, `basename`, `dirname`, `extension`, `strip_prefix`, `canonicalize`, `normalize_slashes` ([#189](https://github.com/jose-compu/crisp/issues/189)). See `examples/walk`.
+- **`std.process` / env:** `argv`, `exit`, `eprint`, `pkg_version`, `run`, `run_capped` ([#190](https://github.com/jose-compu/crisp/issues/190)). See `examples/process`.
+
+### Fixed
+
+- Prelude `len`, `push`, and `get` resolve to `std.vec` or `std.json` from call-site types; module functions named `run` no longer pull `serde_json` deps.
+- `cargo run` sets `CRISP_CRATE_ROOT` when executing the emitted binary.
+
 ## [1.14.0] — 2026-12-14
 
 ### Added

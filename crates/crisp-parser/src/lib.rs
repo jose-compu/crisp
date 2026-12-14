@@ -1,5 +1,5 @@
 //! Recursive-descent parser for Crisp (spec Appendix A).
-//! v1.14.0: PR CI runs affected workspace crates (full suite on global paths / schedule / merge queue).
+//! v1.15.0: bitwise ops, fixed-width ints, char/regex/json/fs/process prelude.
 
 mod parser;
 

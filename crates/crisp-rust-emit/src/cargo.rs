@@ -146,9 +146,17 @@ pub fn cargo_run(crate_root: &Path) -> Result<std::process::Output, CargoError> 
     let bin_name = manifest.name.clone();
     ensure_bin_built(crate_root, &bin_name)?;
     let bin = debug_bin_path(crate_root, &bin_name);
-    let output = Command::new(&bin)
-        .current_dir(crate_root)
-        .output();
+    let mut cmd = Command::new(&bin);
+    cmd.current_dir(crate_root);
+    match crate_root.canonicalize() {
+        Ok(root) => {
+            cmd.env("CRISP_CRATE_ROOT", root);
+        }
+        Err(_) => {
+            cmd.env("CRISP_CRATE_ROOT", crate_root);
+        }
+    }
+    let output = cmd.output();
     match output {
         Ok(out) if out.status.success() => Ok(out),
         Ok(out) => {
@@ -182,6 +190,18 @@ mod tests {
     use std::path::PathBuf;
 
     fn write_probe_project(root: &Path) {
+        fs::write(
+            root.join("crisp.toml"),
+            r#"[package]
+name = "cwd_probe"
+version = "0.1.0"
+edition = "2021"
+
+[build]
+target = "rust"
+"#,
+        )
+        .unwrap();
         let emit = emit_dir(root);
         fs::create_dir_all(emit.join("src")).unwrap();
         fs::write(

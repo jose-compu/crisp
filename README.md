@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jose-compu/crisp/actions/workflows/ci.yml/badge.svg)](https://github.com/jose-compu/crisp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.14.0-0A66C2.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.15.0-0A66C2.svg)](CHANGELOG.md)
 [![Rust](https://img.shields.io/badge/rustc-1.85%2B-orange.svg)](Cargo.toml)
 [![Tests](https://img.shields.io/badge/tests-280-brightgreen.svg)](.github/workflows/ci.yml)
 [![Spec](https://img.shields.io/badge/spec-v0.2.0--draft-lightgrey.svg)](docs/spec/CrispLang-SPECS-0.2.0.md)
@@ -20,7 +20,7 @@ Crisp is a systems language for **high-performance prototyping**. You write comp
 
 **Site:** [crisp-lang.org](https://crisp-lang.org/) · [llms.txt](https://crisp-lang.org/llms.txt) for search engines and AI agents.
 
-**This is a Rust-hosted bootstrap compiler (v1.14.0) — public release track.** It is **not** self-hosted yet (ROADMAP Phase 2 / milestone v2.0.0). The language document remains **[spec v0.2.0-draft](docs/spec/CrispLang-SPECS-0.2.0.md)** — treat “spec-complete” claims cautiously; see [known limitations](docs/KNOWN_LIMITATIONS.md) and [spec ↔ impl deltas](docs/SPEC_IMPL_DELTA.md).
+**This is a Rust-hosted bootstrap compiler (v1.15.0) — public release track.** It is **not** self-hosted yet (ROADMAP Phase 2 / milestone v2.0.0). The language document remains **[spec v0.2.0-draft](docs/spec/CrispLang-SPECS-0.2.0.md)** — treat “spec-complete” claims cautiously; see [known limitations](docs/KNOWN_LIMITATIONS.md) and [spec ↔ impl deltas](docs/SPEC_IMPL_DELTA.md).
 
 Known Rust `Result` APIs from `rust = true` deps lower to Crisp ambient errors (`CrispError::Thrown` + `?`) — see `examples/rust_import`, `examples/net_http` (#55).
 
@@ -31,7 +31,7 @@ Known Rust `Result` APIs from `rust = true` deps lower to Crisp ambient errors (
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)  
 **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)  
 **Security:** [SECURITY.md](SECURITY.md)  
-**Milestone:** [v1.14.0](https://github.com/jose-compu/crisp/milestones)
+**Milestone:** [v1.15.0](https://github.com/jose-compu/crisp/milestones)
 
 License: **MIT OR Apache-2.0** ([LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).
 
@@ -104,7 +104,7 @@ Comments: `--` and nested `{- -}`. String interpolation: `"hello {name}"`; liter
 
 ## Status
 
-**v1.14.0** — prelude `std.string` / `std.vec` helpers, `x in xs`, byte `str` slices, `some`/`none` for `?int` ([#183](https://github.com/jose-compu/crisp/issues/183), [#193](https://github.com/jose-compu/crisp/issues/193)). **v1.13.0** — module-level constants (#185) and literal braces (#181). **v1.12.0** optional `cargo_name` in `crisp.toml` (#177); **v1.11.3** faster CI (`rust-cache`, `cargo nextest`); **v1.11.2** `return` in loops (#182); **v1.11.1** prelude shadow (#173); v1.11.0 JSON / `[T; N]`.
+**v1.15.0** — bitwise ops, fixed-width ints, `std.char` / `std.regex` / `std.json` / walk-path / process prelude ([#186](https://github.com/jose-compu/crisp/issues/186)–[#191](https://github.com/jose-compu/crisp/issues/191), [#189](https://github.com/jose-compu/crisp/issues/189), [#190](https://github.com/jose-compu/crisp/issues/190)). **v1.14.0** — prelude `std.string` / `std.vec` helpers ([#183](https://github.com/jose-compu/crisp/issues/183), [#193](https://github.com/jose-compu/crisp/issues/193)). **v1.13.0** — module-level constants (#185) and literal braces (#181). **v1.12.0** optional `cargo_name` in `crisp.toml` (#177); **v1.11.3** faster CI (`rust-cache`, `cargo nextest`); **v1.11.2** `return` in loops (#182); **v1.11.1** prelude shadow (#173); v1.11.0 JSON / `[T; N]`.
 
 **Still open:** crates.io republish ([#66](https://github.com/jose-compu/crisp/issues/66)), repo visibility ([#58](https://github.com/jose-compu/crisp/issues/58)); generic trait bounds remain limited. **lacan-scan Crispification** ([#194](https://github.com/jose-compu/crisp/issues/194)): M1 adds string/regex/constants ([#183](https://github.com/jose-compu/crisp/issues/183), [#184](https://github.com/jose-compu/crisp/issues/184), [#185](https://github.com/jose-compu/crisp/issues/185), constants shipped in v1.13.0) after `cargo_name`; string/vec prelude in v1.14.0. Details in [ROADMAP.md](ROADMAP.md#lacan-scan-crispification).
 

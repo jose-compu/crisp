@@ -1,5 +1,6 @@
 use crate::display::format_ty;
 use crate::env::{TypeEnv, collect_free_vars, generalize, instantiate, scheme, substitute_var};
+use crate::int_width::{IntegerFamily, fixed_int_bits, integer_family};
 use crate::types::{InferContext, InferredSig, Scheme, Ty, is_arith_bound};
 use crate::unify::{UnifyError, unify};
 use crate::warning::TypeWarning;
@@ -13,6 +14,7 @@ use crisp_ast::lift_holes;
 use crisp_ast::pat::{Pat, PatKind};
 use crisp_ast::ty::{Type, TypeKind};
 use crisp_resolve::module::load_module_graph;
+use crisp_resolve::stdlib::stdlib_fn_modules;
 use crisp_resolve::{ResolvedRustImport, Resolver};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
@@ -55,7 +57,9 @@ pub enum TypeError {
         "[E0086] hole `_` is only valid where a function value is expected; write `|x| …` or use `_` as a call argument"
     )]
     HoleMisplaced { span: Span },
-    #[error("[E0087] cannot cast `{from}` as `{to}`; only `int` and `float`")]
+    #[error(
+        "[E0087] cannot cast `{from}` as `{to}`; expected `int`, `float`, or fixed-width integer types"
+    )]
     InvalidCast {
         from: String,
         to: String,
@@ -103,6 +107,23 @@ pub enum TypeError {
     NoOrder { ty: String, span: Span },
     #[error("[E0099] right-hand side of `in` is not `vec<T>` or `str`")]
     InvalidInRhs { span: Span },
+    #[error("[E0100] shift amount {amount} is out of range for `{ty}` (width {width})")]
+    BitShiftOutOfRange {
+        ty: String,
+        amount: u64,
+        width: u32,
+        span: Span,
+    },
+    #[error(
+        "[E0101] bitwise operands must have the same integer type (found `{left}` and `{right}`)"
+    )]
+    BitwiseMismatch {
+        left: String,
+        right: String,
+        span: Span,
+    },
+    #[error("[E0102] invalid regex pattern: {message}")]
+    InvalidRegex { message: String, span: Span },
 }
 
 /// Inserted `int` → `float` (or explicit `as`) recorded for CIR / reveal (#112).
@@ -136,6 +157,9 @@ pub struct TypedCrate {
     pub consts: BTreeMap<String, Ty>,
     /// Constants whose initializer is a plain literal (Rust `const`, not `LazyLock`, #185).
     pub literal_consts: BTreeSet<String>,
+    pub inject_rust_deps: BTreeSet<String>,
+    pub regex_statics: Vec<(String, String)>,
+    pub regex_call_ids: HashMap<Span, String>,
 }
 
 /// Declared `extern rust` function used to type imported crate items (#116).
@@ -220,6 +244,11 @@ pub struct TypeChecker {
     literal_consts: BTreeSet<String>,
     /// Local names in `imported` that are constants of another module (#185).
     imported_consts: BTreeSet<String>,
+    /// Rust crates to inject into emitted `Cargo.toml` (#184 / #191).
+    inject_rust_deps: BTreeSet<String>,
+    /// `regex("literal")` hoists (`id`, pattern) for `LazyLock` emit (#184).
+    regex_statics: Vec<(String, String)>,
+    regex_call_ids: HashMap<Span, String>,
 }
 
 impl TypeChecker {
@@ -270,6 +299,9 @@ impl TypeChecker {
                 .map(|(k, t)| (k.clone(), checker.ctx.apply(t)))
                 .collect(),
             literal_consts: checker.literal_consts,
+            inject_rust_deps: checker.inject_rust_deps,
+            regex_statics: checker.regex_statics,
+            regex_call_ids: checker.regex_call_ids,
         })
     }
 
@@ -304,6 +336,22 @@ impl TypeChecker {
             consts: BTreeMap::new(),
             literal_consts: BTreeSet::new(),
             imported_consts: BTreeSet::new(),
+            inject_rust_deps: BTreeSet::new(),
+            regex_statics: Vec::new(),
+            regex_call_ids: HashMap::new(),
+        }
+    }
+
+    fn note_std_dep(&mut self, name: &str) {
+        match name {
+            "regex" | "is_match" | "find_line" | "replace_all" => {
+                self.inject_rust_deps.insert("regex".into());
+            }
+            "parse_json" | "set" | "to_json" | "to_json_pretty" | "json_escape" | "metadata"
+            | "run" | "run_capped" => {
+                self.inject_rust_deps.insert("serde_json".into());
+            }
+            _ => {}
         }
     }
 
@@ -1497,6 +1545,10 @@ impl TypeChecker {
     fn infer_expr(&mut self, env: &mut TypeEnv, expr: &Expr) -> Result<Ty, TypeError> {
         match &expr.kind {
             ExprKind::Int(_) => Ok(Ty::Int),
+            ExprKind::UInt(_) => Ok(Ty::Named {
+                name: "u128".into(),
+                args: vec![],
+            }),
             ExprKind::Float(_) => Ok(Ty::Float),
             ExprKind::Bool(_) => Ok(Ty::Bool),
             ExprKind::Char(_) => Ok(Ty::Char),
@@ -1562,11 +1614,16 @@ impl TypeChecker {
             }
             ExprKind::Call { func, args } => {
                 if let ExprKind::Ident(id) = &func.kind {
-                    if !self.module_fn_shadows_std(&id.name)
-                        && let Some(ret) = self.infer_std_call(env, &id.name, args, expr.span)?
-                    {
-                        self.record_expr_ty(expr.span, ret.clone());
-                        return Ok(ret);
+                    if !self.module_fn_shadows_std(&id.name) {
+                        if let Some(ret) = self.infer_std_call(env, &id.name, args, expr.span)? {
+                            self.record_expr_ty(expr.span, ret.clone());
+                            return Ok(ret);
+                        }
+                        if stdlib_fn_modules().contains_key(&id.name)
+                            && !matches!(id.name.as_str(), "get" | "len" | "push")
+                        {
+                            self.note_std_dep(&id.name);
+                        }
                     }
                     if let Some((crate_name, item)) = self.undeclared_rust.get(&id.name) {
                         return Err(TypeError::UndeclaredRustImport {
@@ -1691,9 +1748,24 @@ impl TypeChecker {
                         Ok(Ty::Float)
                     } else if matches!(t, Ty::Int | Ty::UInt) {
                         Ok(Ty::Int)
+                    } else if integer_family(&t).is_some() {
+                        Ok(t)
                     } else {
                         unify(&mut self.ctx, &t, &Ty::Int)?;
                         Ok(Ty::Int)
+                    }
+                }
+                UnaryOp::BitNot => {
+                    let t = self.infer_expr(env, expr)?;
+                    let t = self.ctx.apply(&t);
+                    if integer_family(&t).is_some() {
+                        Ok(t)
+                    } else {
+                        Err(TypeError::BitwiseMismatch {
+                            left: format_ty(&t),
+                            right: "integer".into(),
+                            span: expr.span,
+                        })
                     }
                 }
             },
@@ -2044,11 +2116,28 @@ impl TypeChecker {
                 unify(&mut self.ctx, &rt, &Ty::StrSlice)?;
                 Ok(Ty::Str)
             }
-            BinaryOp::Mod => {
-                unify(&mut self.ctx, &lt, &rt)?;
-                unify(&mut self.ctx, &lt, &Ty::Int)?;
-                Ok(Ty::Int)
+            BinaryOp::Mod => self.infer_int_binary(&lt, &rt, left, right, false),
+            BinaryOp::WrappingAdd | BinaryOp::WrappingSub | BinaryOp::WrappingMul => {
+                self.infer_int_binary(&lt, &rt, left, right, true)
             }
+            BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {
+                unify(&mut self.ctx, &lt, &rt).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: left.span,
+                })?;
+                let l = self.ctx.apply(&lt);
+                let r = self.ctx.apply(&rt);
+                if integer_family(&l).is_some() && l == r {
+                    Ok(l)
+                } else {
+                    Err(TypeError::BitwiseMismatch {
+                        left: format_ty(&l),
+                        right: format_ty(&r),
+                        span: left.span,
+                    })
+                }
+            }
+            BinaryOp::Shl | BinaryOp::Shr => self.infer_shift(env, left, right, &lt, &rt),
             BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div => {
                 let l = self.ctx.apply(&lt);
                 let r = self.ctx.apply(&rt);
@@ -2066,6 +2155,8 @@ impl TypeChecker {
                 if matches!(t, Ty::Float) || matches!(r, Ty::Float) {
                     unify(&mut self.ctx, &t, &Ty::Float)?;
                     Ok(Ty::Float)
+                } else if integer_family(&t).is_some() && t == r {
+                    Ok(t)
                 } else if matches!(t, Ty::Int | Ty::UInt) || matches!(r, Ty::Int | Ty::UInt) {
                     unify(&mut self.ctx, &t, &Ty::Int)?;
                     Ok(Ty::Int)
@@ -2127,7 +2218,6 @@ impl TypeChecker {
                 unify(&mut self.ctx, &rt, &Ty::Bool)?;
                 Ok(Ty::Bool)
             }
-            _ => Ok(self.ctx.fresh()),
         }
     }
 
@@ -2632,6 +2722,7 @@ impl TypeChecker {
                 }
                 Ok(Ty::Int)
             }
+            (from_ty, to_ty) if let Some(t) = cast_integer(from_ty, to_ty) => Ok(t),
             _ => Err(TypeError::InvalidCast {
                 from: format_ty(&from),
                 to: format_ty(&to),
@@ -3232,6 +3323,153 @@ impl TypeChecker {
             };
         }
         match name {
+            "chars" => {
+                arity!(1);
+                self.expect_str_slice_arg(env, &args[0])?;
+                Ok(Some(vec_of(Ty::Char)))
+            }
+            "code" => {
+                arity!(1);
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &Ty::Char).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                Ok(Some(Ty::Int))
+            }
+            "from_code" => {
+                arity!(1);
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                Ok(Some(Ty::Option(Box::new(Ty::Char))))
+            }
+            "is_ascii" | "is_alphanumeric" | "is_whitespace" | "is_control" => {
+                arity!(1);
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &Ty::Char).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                Ok(Some(Ty::Bool))
+            }
+            "regex" => {
+                arity!(1);
+                self.inject_rust_deps.insert("regex".into());
+                let pat = regex_literal_pattern(&args[0])?;
+                if let Some(pat) = pat {
+                    regex::Regex::new(&pat).map_err(|e| TypeError::InvalidRegex {
+                        message: e.to_string(),
+                        span: args[0].span,
+                    })?;
+                    let id = format!("__CRISP_RE_{}", self.regex_statics.len());
+                    self.regex_statics.push((id.clone(), pat));
+                    self.regex_call_ids.insert(span, id);
+                    Ok(Some(regex_ty()))
+                } else {
+                    self.expect_str_slice_arg(env, &args[0])?;
+                    Ok(Some(regex_ty()))
+                }
+            }
+            "is_match" => {
+                arity!(2);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Bool))
+            }
+            "replace_all" => {
+                arity!(3);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                self.expect_str_slice_arg(env, &args[2])?;
+                Ok(Some(Ty::Str))
+            }
+            "find_line" => {
+                arity!(2);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Int))
+            }
+            "parse_json" => {
+                arity!(1);
+                self.inject_rust_deps.insert("serde_json".into());
+                self.expect_str_slice_arg(env, &args[0])?;
+                Ok(Some(Ty::Option(Box::new(json_ty()))))
+            }
+            "get" => {
+                if args.len() != 2 {
+                    return Ok(None);
+                }
+                self.inject_rust_deps.insert("serde_json".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &json_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Option(Box::new(json_ty()))))
+            }
+            "push" => {
+                arity!(2);
+                let t = self.infer_expr(env, &args[0])?;
+                if is_json_ty(&self.ctx.apply(&t)) {
+                    self.inject_rust_deps.insert("serde_json".into());
+                    unify(&mut self.ctx, &t, &json_ty()).map_err(|e| TypeError::UnifyAt {
+                        message: e.to_string(),
+                        span: args[0].span,
+                    })?;
+                    self.check_json_value(env, &args[1])?;
+                    return Ok(Some(json_ty()));
+                }
+                Ok(None)
+            }
+            "set" => {
+                arity!(3);
+                self.inject_rust_deps.insert("serde_json".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &json_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                self.check_json_value(env, &args[2])?;
+                Ok(Some(json_ty()))
+            }
+            "len" => {
+                arity!(1);
+                let t = self.infer_expr(env, &args[0])?;
+                if is_json_ty(&self.ctx.apply(&t)) {
+                    self.inject_rust_deps.insert("serde_json".into());
+                    return Ok(Some(Ty::Int));
+                }
+                Ok(None)
+            }
+            "exit" => {
+                arity!(1);
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                Ok(Some(Ty::Never))
+            }
             "some" => {
                 arity!(1);
                 let v = self.infer_expr(env, &args[0])?;
@@ -3361,8 +3599,112 @@ impl TypeChecker {
                     Ok(Some(vec_of(vec_of(self.ctx.fresh()))))
                 }
             }
+            "hex" => {
+                arity!(2);
+                let vt = self.infer_expr(env, &args[0])?;
+                let v = self.ctx.apply(&vt);
+                if integer_family(&v).is_none() {
+                    return Err(TypeError::UnifyAt {
+                        message: "expected integer type".into(),
+                        span: args[0].span,
+                    });
+                }
+                let wt = self.infer_expr(env, &args[1])?;
+                unify(&mut self.ctx, &wt, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[1].span,
+                })?;
+                Ok(Some(Ty::Str))
+            }
             _ => Ok(None),
         }
+    }
+
+    fn infer_int_binary(
+        &mut self,
+        lt: &Ty,
+        rt: &Ty,
+        left: &Expr,
+        right: &Expr,
+        _wrapping: bool,
+    ) -> Result<Ty, TypeError> {
+        unify(&mut self.ctx, lt, rt).map_err(|e| TypeError::UnifyAt {
+            message: e.to_string(),
+            span: left.span,
+        })?;
+        let t = self.ctx.apply(lt);
+        let r = self.ctx.apply(rt);
+        if let (Some(lf), Some(rf)) = (integer_family(&t), integer_family(&r))
+            && lf == rf
+        {
+            return Ok(match lf {
+                IntegerFamily::Int => Ty::Int,
+                IntegerFamily::UInt => Ty::UInt,
+                IntegerFamily::Fixed(name) => Ty::Named { name, args: vec![] },
+            });
+        }
+        if matches!(t, Ty::Int | Ty::UInt) && matches!(r, Ty::Int | Ty::UInt) {
+            unify(&mut self.ctx, &t, &Ty::Int)?;
+            return Ok(Ty::Int);
+        }
+        Err(TypeError::BitwiseMismatch {
+            left: format_ty(&t),
+            right: format_ty(&r),
+            span: right.span,
+        })
+    }
+
+    fn infer_shift(
+        &mut self,
+        env: &mut TypeEnv,
+        left: &Expr,
+        right: &Expr,
+        lt: &Ty,
+        rt: &Ty,
+    ) -> Result<Ty, TypeError> {
+        unify(&mut self.ctx, rt, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+            message: e.to_string(),
+            span: right.span,
+        })?;
+        let l = self.ctx.apply(lt);
+        let int_ty = if let Some(f) = integer_family(&l) {
+            match f {
+                IntegerFamily::Int => Ty::Int,
+                IntegerFamily::UInt => Ty::UInt,
+                IntegerFamily::Fixed(name) => Ty::Named { name, args: vec![] },
+            }
+        } else {
+            unify(&mut self.ctx, lt, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span: left.span,
+            })?;
+            Ty::Int
+        };
+        if let Ty::Named { name, .. } = &int_ty
+            && let Some(width) = fixed_int_bits(name)
+        {
+            if let Some(amount) = shift_amount(right) {
+                if amount >= width as u64 {
+                    return Err(TypeError::BitShiftOutOfRange {
+                        ty: name.clone(),
+                        amount,
+                        width,
+                        span: right.span,
+                    });
+                }
+            }
+        } else if let Some(amount) = shift_amount(right)
+            && amount >= 64
+        {
+            return Err(TypeError::BitShiftOutOfRange {
+                ty: "int".into(),
+                amount,
+                width: 64,
+                span: right.span,
+            });
+        }
+        let _ = env;
+        Ok(int_ty)
     }
 
     fn bind_rigid_generics(&mut self, gens: &[String]) -> BTreeMap<String, Ty> {
@@ -3557,6 +3899,29 @@ impl TypeChecker {
             }
             TypeKind::Constrained { inner, .. } => self.ast_type(inner),
         }
+    }
+}
+
+fn cast_integer(from: &Ty, to: &Ty) -> Option<Ty> {
+    integer_family(from).map(|_| ())?;
+    Some(match integer_family(to)? {
+        IntegerFamily::Int => Ty::Int,
+        IntegerFamily::UInt => Ty::UInt,
+        IntegerFamily::Fixed(name) => Ty::Named { name, args: vec![] },
+    })
+}
+
+fn shift_amount(expr: &Expr) -> Option<u64> {
+    match &expr.kind {
+        ExprKind::Int(n) if *n >= 0 => Some(*n as u64),
+        ExprKind::Unary {
+            op: UnaryOp::Neg,
+            expr: inner,
+        } => match &inner.kind {
+            ExprKind::Int(n) if *n >= 0 => Some(*n as u64),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -3841,7 +4206,247 @@ fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {
         ("cos", float_unop()),
         ("tanh", float_unop()),
         ("sqrt", float_unop()),
+        (
+            "chars",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(vec_of(Ty::Char)),
+            },
+        ),
+        (
+            "code",
+            Ty::Fn {
+                params: vec![Ty::Char],
+                ret: Box::new(Ty::Int),
+            },
+        ),
+        (
+            "from_code",
+            Ty::Fn {
+                params: vec![Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Char))),
+            },
+        ),
+        (
+            "is_ascii",
+            Ty::Fn {
+                params: vec![Ty::Char],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_alphanumeric",
+            Ty::Fn {
+                params: vec![Ty::Char],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_whitespace",
+            Ty::Fn {
+                params: vec![Ty::Char],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_control",
+            Ty::Fn {
+                params: vec![Ty::Char],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "regex",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(regex_ty()),
+            },
+        ),
+        (
+            "is_match",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "find_line",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice],
+                ret: Box::new(Ty::Int),
+            },
+        ),
+        (
+            "replace_all",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice, Ty::StrSlice],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "parse_json",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "get",
+            Ty::Fn {
+                params: vec![json_ty(), Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "to_json",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "to_json_pretty",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "json_escape",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "walk",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(vec_of(Ty::Str)),
+            },
+        ),
+        (
+            "metadata",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "basename",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "extension",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Str))),
+            },
+        ),
+        (
+            "dirname",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "strip_prefix",
+            Ty::Fn {
+                params: vec![Ty::StrSlice, Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Str))),
+            },
+        ),
+        (
+            "canonicalize",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Str))),
+            },
+        ),
+        (
+            "normalize_slashes",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "argv",
+            Ty::Fn {
+                params: vec![],
+                ret: Box::new(vec_of(Ty::Str)),
+            },
+        ),
+        (
+            "exit",
+            Ty::Fn {
+                params: vec![Ty::Int],
+                ret: Box::new(Ty::Never),
+            },
+        ),
+        (
+            "eprint",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Unit),
+            },
+        ),
+        (
+            "pkg_version",
+            Ty::Fn {
+                params: vec![],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "run",
+            Ty::Fn {
+                params: vec![Ty::StrSlice, vec_of(Ty::StrSlice)],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "run_capped",
+            Ty::Fn {
+                params: vec![Ty::StrSlice, vec_of(Ty::StrSlice), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "hex",
+            Ty::Fn {
+                params: vec![Ty::Int, Ty::Int],
+                ret: Box::new(Ty::Str),
+            },
+        ),
     ]
+}
+
+fn regex_ty() -> Ty {
+    Ty::Named {
+        name: "Regex".into(),
+        args: vec![],
+    }
+}
+
+fn regex_literal_pattern(expr: &Expr) -> Result<Option<String>, TypeError> {
+    match &expr.kind {
+        ExprKind::Str(parts) if parts.0.iter().all(|p| matches!(p, StringPart::Lit(_))) => {
+            let mut s = String::new();
+            for p in &parts.0 {
+                if let StringPart::Lit(l) = p {
+                    s.push_str(l);
+                }
+            }
+            Ok(Some(s))
+        }
+        ExprKind::RawStr(s) => Ok(Some(s.clone())),
+        _ => Ok(None),
+    }
 }
 
 /// Known Rust crate item stubs for typeck (Result Ok payload types).

@@ -43,7 +43,16 @@ impl CirBuilder {
         let regions = RegionPass::assign_crate(crate_root)?;
         let errors = ErrorPass::analyze_crate(crate_root)?;
         let package_name = read_package_name(crate_root).unwrap_or_else(|| "crisp_app".into());
-        Self::build_from_analysis(&graph, &typed, &ownership, &regions, &errors, &package_name)
+        let package_version = read_package_version(crate_root).unwrap_or_else(|| "0.1.0".into());
+        Self::build_from_analysis(
+            &graph,
+            &typed,
+            &ownership,
+            &regions,
+            &errors,
+            &package_name,
+            &package_version,
+        )
     }
 
     pub fn build_from_analysis(
@@ -53,6 +62,7 @@ impl CirBuilder {
         regions: &RegionResult,
         errors: &ErrorResult,
         package_name: &str,
+        package_version: &str,
     ) -> Result<CirCrate, CirError> {
         let struct_types = collect_struct_types(graph, typed);
         let mut all_structs: Vec<(String, CirStruct)> = Vec::new();
@@ -291,6 +301,9 @@ impl CirBuilder {
                     )
                 })
                 .collect(),
+            inject_rust_deps: typed.inject_rust_deps.clone(),
+            regex_statics: typed.regex_statics.clone(),
+            package_version: package_version.to_string(),
         })
     }
 }
@@ -301,6 +314,16 @@ fn read_package_name(crate_root: &Path) -> Option<String> {
     table
         .get("package")
         .and_then(|p| p.get("name"))
+        .and_then(|n| n.as_str())
+        .map(str::to_string)
+}
+
+fn read_package_version(crate_root: &Path) -> Option<String> {
+    let manifest = std::fs::read_to_string(crate_root.join("crisp.toml")).ok()?;
+    let table: toml::Table = manifest.parse().ok()?;
+    table
+        .get("package")
+        .and_then(|p| p.get("version"))
         .and_then(|n| n.as_str())
         .map(str::to_string)
 }
@@ -550,6 +573,92 @@ fn callee_module_of(fn_modules: &BTreeMap<String, String>, current: &str, name: 
         .cloned()
         .or_else(|| fn_modules.get(name).cloned())
         .unwrap_or_else(|| current.to_string())
+}
+
+fn is_vec_like_ty(ty: &crisp_typeck::Ty) -> bool {
+    matches!(
+        ty,
+        crisp_typeck::Ty::Named { name, args }
+            if (name == "vec" || name == "Vec") && !args.is_empty()
+    ) || matches!(ty, crisp_typeck::Ty::Array { .. })
+}
+
+fn is_json_cir_ty(ty: &CirTy) -> bool {
+    matches!(
+        ty,
+        CirTy::Named { name, args }
+            if args.is_empty() && (name == "json" || name == "serde_json::Value")
+    )
+}
+
+fn is_vec_cir_ty(ty: &CirTy) -> bool {
+    matches!(ty, CirTy::Named { name, args } if (name == "vec" || name == "Vec") && !args.is_empty())
+        || matches!(ty, CirTy::Array { .. })
+}
+
+/// `len` / `push` / `get` exist on both `std.vec` and `std.json`; pick from call-site types.
+fn resolve_std_prelude_module(
+    name: &str,
+    args: &[Expr],
+    typed: &TypedCrate,
+    default: String,
+) -> String {
+    match name {
+        "len" | "push" => {
+            let Some(arg) = args.first() else {
+                return default;
+            };
+            let Some(ty) = typed.expr_tys.get(&arg.span) else {
+                return default;
+            };
+            if crisp_typeck::is_json_ty(ty) {
+                "std.json".into()
+            } else if is_vec_like_ty(ty) {
+                "std.vec".into()
+            } else {
+                default
+            }
+        }
+        "get" if args.len() == 2 => {
+            let Some(ty) = typed.expr_tys.get(&args[0].span) else {
+                return default;
+            };
+            if crisp_typeck::is_json_ty(ty) {
+                "std.json".into()
+            } else {
+                default
+            }
+        }
+        _ => default,
+    }
+}
+
+fn resolve_std_prelude_module_cir(name: &str, args: &[CirCallArg], default: String) -> String {
+    match name {
+        "len" | "push" => {
+            let Some(ty) = args.first().and_then(|a| cir_expr_value_ty(&a.expr)) else {
+                return default;
+            };
+            if is_json_cir_ty(&ty) {
+                "std.json".into()
+            } else if is_vec_cir_ty(&ty) {
+                "std.vec".into()
+            } else {
+                default
+            }
+        }
+        "get" if args.len() >= 2 => {
+            let Some(ty) = cir_expr_value_ty(&args[0].expr) else {
+                return default;
+            };
+            if is_json_cir_ty(&ty) {
+                "std.json".into()
+            } else {
+                default
+            }
+        }
+        _ => default,
+    }
 }
 
 fn collect_struct_field_names(structs: &[(String, CirStruct)]) -> BTreeMap<String, Vec<String>> {
@@ -1226,8 +1335,16 @@ fn lower_expr_raw(
             value: *n,
             span: expr.span,
         },
+        ExprKind::UInt(n) => E::UInt {
+            value: *n,
+            span: expr.span,
+        },
         ExprKind::Bool(b) => E::Bool {
             value: *b,
+            span: expr.span,
+        },
+        ExprKind::Char(c) => E::Char {
+            value: *c,
             span: expr.span,
         },
         ExprKind::Float(f) => E::Float {
@@ -1351,6 +1468,7 @@ fn lower_expr_raw(
             let cir_op = match op {
                 UnaryOp::Neg => CirUnaryOp::Neg,
                 UnaryOp::Not => CirUnaryOp::Not,
+                UnaryOp::BitNot => CirUnaryOp::BitNot,
             };
             E::Unary {
                 op: cir_op,
@@ -1409,7 +1527,16 @@ fn lower_expr_raw(
                 BinaryOp::Sub => CirBinOp::Sub,
                 BinaryOp::Mul => CirBinOp::Mul,
                 BinaryOp::Div => CirBinOp::Div,
+                BinaryOp::Mod => CirBinOp::Mod,
                 BinaryOp::Pow => CirBinOp::Pow,
+                BinaryOp::WrappingAdd => CirBinOp::WrappingAdd,
+                BinaryOp::WrappingSub => CirBinOp::WrappingSub,
+                BinaryOp::WrappingMul => CirBinOp::WrappingMul,
+                BinaryOp::Shl => CirBinOp::Shl,
+                BinaryOp::Shr => CirBinOp::Shr,
+                BinaryOp::BitAnd => CirBinOp::BitAnd,
+                BinaryOp::BitXor => CirBinOp::BitXor,
+                BinaryOp::BitOr => CirBinOp::BitOr,
                 BinaryOp::Eq => CirBinOp::Eq,
                 BinaryOp::Ne => CirBinOp::Ne,
                 BinaryOp::Lt => CirBinOp::Lt,
@@ -1419,7 +1546,6 @@ fn lower_expr_raw(
                 BinaryOp::And => CirBinOp::And,
                 BinaryOp::Or => CirBinOp::Or,
                 BinaryOp::In => CirBinOp::In,
-                _ => CirBinOp::Add,
             };
             E::BinOp {
                 op: cir_op,
@@ -1566,6 +1692,26 @@ fn lower_expr_raw(
                 };
             }
             if let ExprKind::Ident(id) = &func.kind {
+                if id.name == "regex"
+                    && let Some(static_id) = typed.regex_call_ids.get(&expr.span)
+                {
+                    return E::Unary {
+                        op: CirUnaryOp::Deref,
+                        expr: Box::new(E::Ident {
+                            name: static_id.clone(),
+                            ty: CirTy::Named {
+                                name: "std::sync::LazyLock<regex::Regex>".into(),
+                                args: vec![],
+                            },
+                            span: expr.span,
+                        }),
+                        ty: CirTy::Named {
+                            name: "Regex".into(),
+                            args: vec![],
+                        },
+                        span: expr.span,
+                    };
+                }
                 if locals.contains_key(&id.name) {
                     let func_e = lower_expr(
                         func,
@@ -1627,9 +1773,15 @@ fn lower_expr_raw(
                         span: expr.span,
                     };
                 }
-                let callee_module = callee_module_of(fn_modules, module, &id.name);
-                let key = format!("{callee_module}::{}", id.name);
-                let rust_result = callee_module
+                let default_callee_module = callee_module_of(fn_modules, module, &id.name);
+                let preview_callee_module = resolve_std_prelude_module(
+                    &id.name,
+                    args,
+                    typed,
+                    default_callee_module.clone(),
+                );
+                let key = format!("{preview_callee_module}::{}", id.name);
+                let rust_result = preview_callee_module
                     .strip_prefix("rust.")
                     .is_some_and(|crate_name| typed.rust_call_fallible(crate_name, &id.name));
                 let fallible = rust_result
@@ -1666,7 +1818,7 @@ fn lower_expr_raw(
                             || matches!(lowered, E::Lambda { .. })
                             || matches!(cir_expr_value_ty(&lowered), Some(CirTy::Fn { .. }))
                             || rust_extern_param_is_copy(typed, &key, i)
-                            || callee_module == "std.math"
+                            || preview_callee_module == "std.math"
                         {
                             OwnershipMode::Owned
                         } else if let Some(m) =
@@ -1700,6 +1852,11 @@ fn lower_expr_raw(
                         }
                     })
                     .collect();
+                let callee_module = resolve_std_prelude_module_cir(
+                    &id.name,
+                    &call_args,
+                    resolve_std_prelude_module(&id.name, args, typed, default_callee_module),
+                );
                 return E::Call {
                     callee: id.name.clone(),
                     module: callee_module,
@@ -2519,8 +2676,13 @@ fn cir_expr_value_ty(expr: &CirExpr) -> Option<CirTy> {
         | CirExpr::Index { ty, .. }
         | CirExpr::Slice { ty, .. } => Some(ty.clone()),
         CirExpr::Int { .. } => Some(CirTy::Int),
+        CirExpr::UInt { .. } => Some(CirTy::Named {
+            name: "u128".into(),
+            args: vec![],
+        }),
         CirExpr::Float { .. } => Some(CirTy::Float),
         CirExpr::Bool { .. } => Some(CirTy::Bool),
+        CirExpr::Char { .. } => Some(CirTy::Char),
         CirExpr::Str { .. } | CirExpr::Format { .. } => Some(CirTy::Str),
         CirExpr::Clone { expr, .. } | CirExpr::Borrow { expr, .. } => cir_expr_value_ty(expr),
         _ => None,

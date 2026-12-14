@@ -1,0 +1,7 @@
+-- std.fs walk + path helpers (#189)
+
+pub main() = {
+    paths := walk(".")
+    print(len(paths))
+    print(basename("a/b/c.txt"))
+}

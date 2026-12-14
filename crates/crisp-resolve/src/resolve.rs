@@ -853,6 +853,7 @@ impl Resolver {
                 Ok(())
             }
             ExprKind::Int(_)
+            | ExprKind::UInt(_)
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Char(_)

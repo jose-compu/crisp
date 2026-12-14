@@ -82,6 +82,12 @@ const EXAMPLES: &[&str] = &[
     "literal_braces",
     "strings",
     "vec_helpers",
+    "bits",
+    "unicode",
+    "regex",
+    "json_rw",
+    "walk",
+    "process",
 ];
 
 #[test]

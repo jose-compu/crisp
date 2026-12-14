@@ -11,6 +11,7 @@ mod resolve;
 mod rustc;
 mod seal;
 mod source_map;
+mod stdlib_emit;
 mod test_harness;
 
 pub use crisp_manifest::read_manifest;

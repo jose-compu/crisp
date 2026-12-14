@@ -498,6 +498,45 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
             emit_expr(ctx, &args[1])
         ),
         "Vec::len" if !args.is_empty() => format!("{}.len() as i64", emit_expr(ctx, &args[0])),
+        "__crisp_chars" if !args.is_empty() => format!(
+            "{}.chars().collect::<Vec<char>>()",
+            emit_expr(ctx, &args[0])
+        ),
+        "__crisp_code" if !args.is_empty() => {
+            format!("({}) as u32 as i64", emit_expr(ctx, &args[0]))
+        }
+        "__crisp_from_code" if !args.is_empty() => {
+            format!("char::from_u32(({}) as u32)", emit_expr(ctx, &args[0]))
+        }
+        "__crisp_char_is_ascii"
+        | "__crisp_char_is_alphanumeric"
+        | "__crisp_char_is_whitespace"
+        | "__crisp_char_is_control"
+            if !args.is_empty() =>
+        {
+            let meth = path.strip_prefix("__crisp_char_").unwrap();
+            format!("{}.{}()", emit_expr(ctx, &args[0]), meth)
+        }
+        "__crisp_regex_new" if !args.is_empty() => format!(
+            "regex::Regex::new(&{}).expect(\"regex\")",
+            emit_expr(ctx, &args[0])
+        ),
+        "__crisp_regex_is_match" if args.len() >= 2 => format!(
+            "{}.is_match(&{})",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_regex_find_line" if args.len() >= 2 => format!(
+            "{{ let re = {}; let text = {}; for (i, line) in text.lines().enumerate() {{ if re.is_match(line) {{ return (i as i64) + 1; }} }} 0 }}",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_regex_replace_all" if args.len() >= 3 => format!(
+            "{}.replace_all(&{}, {}).into_owned()",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1]),
+            emit_expr(ctx, &args[2])
+        ),
         _ => return None,
     })
 }
@@ -516,6 +555,13 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             }
         }
         ExprKind::Bool(b) => b.to_string(),
+        ExprKind::Char(c) => {
+            if c.is_ascii() && !['\\', '\''].contains(c) {
+                format!("'{c}'")
+            } else {
+                format!("'\\u{{{}}}'", *c as u32)
+            }
+        }
         ExprKind::Str(parts) => {
             let mut s = String::from("\"");
             for p in &parts.0 {
@@ -687,7 +733,7 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
         ExprKind::Unary { op, expr: inner } => {
             let op_s = match op {
                 crisp_ast::expr::UnaryOp::Neg => "-",
-                crisp_ast::expr::UnaryOp::Not => "!",
+                crisp_ast::expr::UnaryOp::Not | crisp_ast::expr::UnaryOp::BitNot => "!",
             };
             let inner_s = emit_expr(ctx, inner);
             if matches!(inner.kind, ExprKind::Binary { .. }) {

@@ -15,7 +15,7 @@ pub fn is_fixed_int_name(name: &str) -> bool {
     is_fixed_unsigned(name) || is_fixed_signed(name)
 }
 
-/// Bit width for shift checks (E0100).
+/// Bit width for shift checks (E0101).
 pub fn fixed_int_bits(name: &str) -> Option<u32> {
     match name {
         "u8" | "i8" => Some(8),

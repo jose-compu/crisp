@@ -48,8 +48,8 @@ User-facing Crisp toolchain errors use codes in the `E00xx`–`E009x` range. Pre
 | E0097 | typeck | Type has no equality (`PartialEq`) — `contains`, `in`, `==` on `vec<T>`, `dedup` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
 | E0098 | typeck | Type has no order (`Ord`) — `sort` on `vec<T>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
 | E0099 | typeck | Right-hand side of `in` is not `str` or `vec<T>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
-| E0100 | typeck | Shift amount out of range for fixed-width integer ([#186](https://github.com/jose-compu/crisp/issues/186)) |
-| E0101 | typeck | Bitwise operands require the same integer type ([#186](https://github.com/jose-compu/crisp/issues/186)) |
+| E0100 | typeck | Bitwise, shift, or wrapping operator on a non-integer, or on two different widths ([#186](https://github.com/jose-compu/crisp/issues/186)) |
+| E0101 | typeck | Constant shift count greater than or equal to the bit width ([#186](https://github.com/jose-compu/crisp/issues/186)) |
 | E0102 | typeck | Invalid `regex(...)` pattern ([#184](https://github.com/jose-compu/crisp/issues/184)) |
 | E0074 | resolve / CIR / LSP | Resolve error (also used as wrap code in several crates) |
 | E0080 | seal | `crisp.lock` drift or missing/stale sealed API entry — including a changed `pub` generic scheme (`identity<T: Clone>…`); regenerate lock or restore the pinned API ([#76](https://github.com/jose-compu/crisp/issues/76)) |

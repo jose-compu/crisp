@@ -1,0 +1,11 @@
+Crisp v1.15.0 adds the prelude lacan-scan still keeps in Rust.
+
+JSON values can be read and updated in place: `get`, `keys`, `as_str`, `as_int`, `set`, `push`, pretty-print, and the source line of a key. `walk` prunes directories and does not follow symlinks. `argv`, `exit`, stderr, and a captured `run` are prelude functions. A regex literal is compiled once. Char literals and code-point tests are available. The spec operators `&&&`, `|||`, `^^^`, `<<`, `>>`, and `~` lower to fixed-width arithmetic, with `+%`, `-%`, and `*%` for wrapping on `u8` through `u128`.
+
+```
+cargo install crisp-lang --locked
+```
+
+Full notes: https://github.com/jose-compu/crisp/releases/tag/v1.15.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

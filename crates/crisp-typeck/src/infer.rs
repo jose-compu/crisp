@@ -107,19 +107,19 @@ pub enum TypeError {
     NoOrder { ty: String, span: Span },
     #[error("[E0099] right-hand side of `in` is not `vec<T>` or `str`")]
     InvalidInRhs { span: Span },
-    #[error("[E0100] shift amount {amount} is out of range for `{ty}` (width {width})")]
-    BitShiftOutOfRange {
-        ty: String,
-        amount: u64,
-        width: u32,
-        span: Span,
-    },
     #[error(
-        "[E0101] bitwise operands must have the same integer type (found `{left}` and `{right}`)"
+        "[E0100] bitwise operands must have the same integer type (found `{left}` and `{right}`)"
     )]
     BitwiseMismatch {
         left: String,
         right: String,
+        span: Span,
+    },
+    #[error("[E0101] shift amount {amount} is out of range for `{ty}` (width {width})")]
+    BitShiftOutOfRange {
+        ty: String,
+        amount: u64,
+        width: u32,
         span: Span,
     },
     #[error("[E0102] invalid regex pattern: {message}")]

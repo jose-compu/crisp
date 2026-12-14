@@ -21,9 +21,9 @@ fn expect_err(main: &str) -> TypeError {
 }
 
 #[test]
-fn e0100_shift_out_of_range() {
+fn e0101_shift_out_of_range() {
     let err = expect_err("pub main() = { x := (1 as u8) << 8\n    () }");
-    assert!(err.to_string().contains("E0100"), "{err}");
+    assert!(err.to_string().contains("E0101"), "{err}");
 }
 
 #[test]

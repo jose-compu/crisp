@@ -22,6 +22,9 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ### Fixed
 
+- macOS CI: emit integration tests run the built binary directly (no `cargo run` race); example emit tests serialize on a shared lock ([#186](https://github.com/jose-compu/crisp/issues/186) harness).
+- `cargo` invocations canonicalize the Crisp crate root so `crisp build examples/...` finds `target/rust/Cargo.toml`.
+- CIR `%` and bitwise ops no longer lower to `+` ([#186](https://github.com/jose-compu/crisp/issues/186)).
 - Prelude `len`, `push`, and `get` resolve to `std.vec` or `std.json` from call-site types; module functions named `run` no longer pull `serde_json` deps.
 - `cargo run` sets `CRISP_CRATE_ROOT` when executing the emitted binary.
 

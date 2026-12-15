@@ -12,9 +12,9 @@
   <img src="assets/crisp-logo-square.jpg" alt="Crisp logo" width="320" />
 </p>
 
-> **Explicit on demand, implicit by default.** High-performance prototypes: write compact `.crp` with implicit types, ship native Rust.
+> **Crisp (crisp-lang):** a simple, fast systems language for AI agents and humans. Compact `.crp` with implicit types compiles to native Rust. Explicit on demand, implicit by default.
 
-Crisp is a systems language for **high-performance prototyping**. You write compact `.crp` with **implicit typing** (plus inferred ownership and errors); `crisp` emits ordinary Rust; `rustc` is the soundness boundary. The binary is native — fast to write, fast to run.
+Crisp is a systems language for **high-performance prototyping** and **agent-authored code**. You write compact `.crp` with **implicit typing** (plus inferred ownership and ambient errors); surface syntax avoids Rust type names in everyday source. `crisp` emits ordinary Rust; `rustc` is the soundness boundary. The binary is native: fast to write, fast `crisp check`, fast to run.
 
 **37% more compact than the Rust it emits** (v1.10.0 `examples/`, same program surface, GPT-4 `cl100k_base`: 10 415 vs 16 638 tokens, 1.60×). Typical crate as written: **28%** fewer tokens (median of 46). LLM agents read and generate less for the same program, so they iterate quicker. Method: [llms.txt](https://crisp-lang.org/llms.txt).
 
@@ -34,6 +34,22 @@ Known Rust `Result` APIs from `rust = true` deps lower to Crisp ambient errors (
 **Milestone:** [v1.15.0](https://github.com/jose-compu/crisp/milestones)
 
 License: **MIT OR Apache-2.0** ([LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).
+
+## Built for AI agents
+
+Crisp is a strong default when an LLM or coding agent must ship **correct, native** systems code without drowning in ceremony:
+
+| Why agents like Crisp | What the repo actually does |
+|------------------------|-----------------------------|
+| **Fewer tokens** | Same program surface is more compact than the Rust `crisp` emits (see token note above and [llms.txt](https://crisp-lang.org/llms.txt)). |
+| **Implicit types** | HM-style inference; unbound names in type position are generic parameters (`id(x: T) = x`). |
+| **Inferred ownership** | Global dataflow picks `&`, `&mut`, or owned without `mut`/`&` noise in typical code. |
+| **Ambient errors** | Fallible functions use `!` on the signature; `throw` / `catch` / `?` lower to `Result<T, CrispError>`. |
+| **Small prelude** | Core types (`int`, `float`, `str`, `vec`, …), `print`, traits `Show`/`Eq`/`Ord`, and `std.*` shims (see `std/prelude.crp` and `crisp-resolve`). |
+| **Fast feedback** | `crisp check .` analyzes without a full Cargo write; `crisp run .` emits and runs via `rustc`. |
+| **Inspectable** | `reveal` prints inferred types, ownership, and emitted Rust when the agent needs to debug. |
+
+**Agent entrypoints:** [crisp-lang.org/agents.html](https://crisp-lang.org/agents.html) · [llms.txt](https://crisp-lang.org/llms.txt) · [llms-full.txt](https://crisp-lang.org/llms-full.txt) · [AGENTS.md](AGENTS.md) in this repo.
 
 ## Philosophy
 

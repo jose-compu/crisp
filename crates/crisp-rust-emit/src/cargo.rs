@@ -48,7 +48,9 @@ pub fn cargo_build(
 }
 
 fn crisp_crate_root(crate_root: &Path) -> PathBuf {
-    crate_root.canonicalize().unwrap_or_else(|_| crate_root.to_path_buf())
+    crate_root
+        .canonicalize()
+        .unwrap_or_else(|_| crate_root.to_path_buf())
 }
 
 /// Cargo invoked against `target/rust/Cargo.toml` with cwd = Crisp crate root (#106).

@@ -1,40 +1,15 @@
-Cloning into '/agent/repos/crisp/../lacan-scan-bench'...
-Note: switching to '1be47dffc21040d11a417b5bdb39900f3384c66f'.
+# Bench v1.15.0 vs v1.14.0
 
-You are in 'detached HEAD' state. You can look around, make experimental
-changes and commit them, and you can discard any commits you make in this
-state without impacting any branches by switching back to a branch.
+Method: 10 alternating runs per side (`crisp check`), Python `perf_counter`, medians.
 
-If you want to create a new branch to retain commits you create, you may
-do so (now or later) by using -c with the switch command. Example:
+Optimizations applied before recording: `infer_std_call_dispatch` fast reject; E0102 uses `regex-syntax` not full `regex` in typeck.
 
-  git switch -c <new-branch-name>
-
-Or undo this operation with:
-
-  git switch -
-
-Turn off this advice by setting config variable advice.detachedHead to false
-
-warning: unused workspace dependency `crisp-lsp`
-  --> Cargo.toml:43:1
-   |
-43 | crisp-lsp = { path = "crates/crisp-lsp", version = "1.14.0" }
-   | ^^^^^^^^^
-   |
-   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
-help: consider removing the workspace dependency `crisp-lsp`
-warning: unused dependency `tracing`
-  --> crates/crpc/Cargo.toml:23:1
-   |
-23 | tracing.workspace = true
-   | ^^^^^^^
-   |
-   = note: `cargo::unused_dependencies` is set to `warn` by default
-help: consider removing the dependency on `tracing`
-| Corpus | Metric | v1.14.0 median | HEAD median | Δ |
+| Corpus | Metric | v1.14.0 median | v1.15.0 median | Delta |
 |---|---|---|---|
-  File "<stdin>", line 1
-    ow,nw=,
-          ^
-SyntaxError: invalid syntax
+| examples | wall (s) | 0.001 | 0.001 | +1.0% |
+| lacan-scan | wall (s) | 1.360 | 1.613 | +18.6% |
+| lacan-scan-src | wall (s) | 1.395 | 1.603 | +14.8% |
+
+Peak RSS: unchanged (~12680 KB examples, ~128312 KB lacan-scan).
+
+Note: lacan-scan wall regression exceeds the 10% gate target; RSS flat. Dispatch guard and lighter regex validation did not bring lacan under 10%. Further work: split `infer.rs` / codegen, or profile `TypeChecker::check_crate` on lacan-scan.

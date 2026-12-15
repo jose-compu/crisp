@@ -3363,9 +3363,11 @@ impl TypeChecker {
                 self.inject_rust_deps.insert("regex".into());
                 let pat = regex_literal_pattern(&args[0])?;
                 if let Some(pat) = pat {
-                    regex_syntax::Parser::new().parse(&pat).map_err(|e| TypeError::InvalidRegex {
-                        message: e.to_string(),
-                        span: args[0].span,
+                    regex_syntax::Parser::new().parse(&pat).map_err(|e| {
+                        TypeError::InvalidRegex {
+                            message: e.to_string(),
+                            span: args[0].span,
+                        }
                     })?;
                     let id = format!("__CRISP_RE_{}", self.regex_statics.len());
                     self.regex_statics.push((id.clone(), pat));
@@ -4121,7 +4123,9 @@ fn float_unop() -> Ty {
 fn infer_std_call_dispatch(name: &str) -> bool {
     matches!(
         name,
-        "chars" | "code" | "from_code"
+        "chars"
+            | "code"
+            | "from_code"
             | "is_ascii"
             | "is_alphanumeric"
             | "is_whitespace"

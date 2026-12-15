@@ -34,7 +34,7 @@
 </head>
 <body>
   <div class="announce">
-    Public release <strong>v1.14.0</strong> · Spec <strong>v0.2.0-draft</strong> ·
+    Public release <strong>v1.15.0</strong> · Spec <strong>v0.2.0-draft</strong> ·
     <a href="https://github.com/jose-compu/crisp">Star on GitHub</a>
   </div>
   <header class="site-header">
@@ -114,12 +114,18 @@
           <li><code>examples/async_hello</code> — async / Tokio</li>
           <li><code>examples/ffi</code> — <code>extern "C"</code></li>
           <li><code>examples/nested_math</code>, <code>examples/nested_types</code> — nested modules; type <code>use</code> emits <code>crate::</code></li>
+          <li><code>examples/bits</code> — bitwise ops, fixed-width ints, <code>hex</code></li>
+          <li><code>examples/unicode</code> — char literals and <code>std.char</code></li>
+          <li><code>examples/regex</code> — regex literals and prelude <code>std.regex</code></li>
+          <li><code>examples/json_rw</code> — JSON read/update in place</li>
+          <li><code>examples/walk</code> — directory walk without following symlinks</li>
+          <li><code>examples/process</code> — <code>argv</code>, <code>exit</code>, captured <code>run</code></li>
         </ul>
       </div>
 
       <div id="limits" class="content" style="margin-top:2.5rem">
         <h2>Honest limits</h2>
-        <p>This is a Rust-hosted bootstrap (<strong>v1.14.0</strong> public release) — not self-hosted yet. Sharp edges today: method/anonymous shapes, written generic trait bounds. <code>dyn Trait</code> is <code>E0091</code>. Function values remain from v1.7.0 (<code>examples/closures</code>). See <a href="limitations.html">limitations</a>.</p>
+        <p>This is a Rust-hosted bootstrap (<strong>v1.15.0</strong> public release) — not self-hosted yet. Sharp edges today: method/anonymous shapes, written generic trait bounds. <code>dyn Trait</code> is <code>E0091</code>. Function values remain from v1.7.0 (<code>examples/closures</code>). See <a href="limitations.html">limitations</a>.</p>
       </div>
     </div>
   </section>
@@ -148,7 +154,7 @@
         </ul>
       </div>
     </div>
-    <p class="footer-copy">Spec v0.2.0-draft · Public release v1.14.0 · Not self-hosted</p>
+    <p class="footer-copy">Spec v0.2.0-draft · Public release v1.15.0 · Not self-hosted</p>
   </footer>
   <script src="js/prism-core.min.js"></script>
   <script src="js/prism-clike.min.js"></script>

@@ -47,21 +47,19 @@ pub fn cargo_build(
     run_cargo(crate_root, "build", main_source, source_map)
 }
 
+fn crisp_crate_root(crate_root: &Path) -> PathBuf {
+    crate_root.canonicalize().unwrap_or_else(|_| crate_root.to_path_buf())
+}
+
 /// Cargo invoked against `target/rust/Cargo.toml` with cwd = Crisp crate root (#106).
 fn cargo_command(crate_root: &Path, subcommand: &str) -> Command {
-    let manifest = emit_dir(crate_root).join("Cargo.toml");
+    let root = crisp_crate_root(crate_root);
+    let manifest = root.join("target/rust/Cargo.toml");
     let mut cmd = Command::new("cargo");
     cmd.arg(subcommand);
     cmd.arg("--manifest-path").arg(&manifest);
-    cmd.current_dir(crate_root);
-    match crate_root.canonicalize() {
-        Ok(root) => {
-            cmd.env("CRISP_CRATE_ROOT", root);
-        }
-        Err(_) => {
-            cmd.env("CRISP_CRATE_ROOT", crate_root);
-        }
-    }
+    cmd.current_dir(&root);
+    cmd.env("CRISP_CRATE_ROOT", &root);
     cmd
 }
 
@@ -146,16 +144,10 @@ pub fn cargo_run(crate_root: &Path) -> Result<std::process::Output, CargoError> 
     let bin_name = manifest.name.clone();
     ensure_bin_built(crate_root, &bin_name)?;
     let bin = debug_bin_path(crate_root, &bin_name);
+    let root = crisp_crate_root(crate_root);
     let mut cmd = Command::new(&bin);
-    cmd.current_dir(crate_root);
-    match crate_root.canonicalize() {
-        Ok(root) => {
-            cmd.env("CRISP_CRATE_ROOT", root);
-        }
-        Err(_) => {
-            cmd.env("CRISP_CRATE_ROOT", crate_root);
-        }
-    }
+    cmd.current_dir(&root);
+    cmd.env("CRISP_CRATE_ROOT", &root);
     let output = cmd.output();
     match output {
         Ok(out) if out.status.success() => Ok(out),

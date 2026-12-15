@@ -3312,6 +3312,9 @@ impl TypeChecker {
         args: &[Expr],
         span: Span,
     ) -> Result<Option<Ty>, TypeError> {
+        if !infer_std_call_dispatch(name) {
+            return Ok(None);
+        }
         macro_rules! arity {
             ($n:expr) => {
                 if args.len() != $n {
@@ -3360,7 +3363,7 @@ impl TypeChecker {
                 self.inject_rust_deps.insert("regex".into());
                 let pat = regex_literal_pattern(&args[0])?;
                 if let Some(pat) = pat {
-                    regex::Regex::new(&pat).map_err(|e| TypeError::InvalidRegex {
+                    regex_syntax::Parser::new().parse(&pat).map_err(|e| TypeError::InvalidRegex {
                         message: e.to_string(),
                         span: args[0].span,
                     })?;
@@ -4113,6 +4116,46 @@ fn float_unop() -> Ty {
         params: vec![Ty::Float],
         ret: Box::new(Ty::Float),
     }
+}
+
+fn infer_std_call_dispatch(name: &str) -> bool {
+    matches!(
+        name,
+        "chars" | "code" | "from_code"
+            | "is_ascii"
+            | "is_alphanumeric"
+            | "is_whitespace"
+            | "is_control"
+            | "regex"
+            | "is_match"
+            | "replace_all"
+            | "find_line"
+            | "parse_json"
+            | "get"
+            | "push"
+            | "set"
+            | "len"
+            | "exit"
+            | "some"
+            | "none"
+            | "contains"
+            | "starts_with"
+            | "ends_with"
+            | "find"
+            | "replace"
+            | "trim"
+            | "to_lower"
+            | "to_upper"
+            | "split"
+            | "split_whitespace"
+            | "lines"
+            | "eq_ignore_case"
+            | "join"
+            | "sort"
+            | "dedup"
+            | "windows"
+            | "hex"
+    )
 }
 
 fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {

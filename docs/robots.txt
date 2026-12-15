@@ -51,4 +51,8 @@ Allow: /
 User-agent: meta-externalagent
 Allow: /
 
+# Machine-readable language summaries for LLMs and agents
+# https://crisp-lang.org/llms.txt
+# https://crisp-lang.org/llms-full.txt
+
 Sitemap: https://crisp-lang.org/sitemap.xml

@@ -11,7 +11,8 @@
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="googlebot" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://crisp-lang.org/" />
-  <link rel="alternate" type="text/plain" title="LLM-friendly summary" href="https://crisp-lang.org/llms.txt" />
+  <link rel="alternate" type="text/plain" title="LLM summary (short)" href="https://crisp-lang.org/llms.txt" />
+  <link rel="alternate" type="text/plain" title="LLM reference (full)" href="https://crisp-lang.org/llms-full.txt" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Crisp" />
   <meta property="og:locale" content="en_US" />
@@ -93,6 +94,20 @@
         "runtimePlatform": "Rust",
         "url": "https://crisp-lang.org/",
         "description": "High-performance prototyping language: implicit types in .crp, native Rust out."
+      },
+      {
+        "@type": "ComputerLanguage",
+        "name": "Crisp",
+        "alternateName": ["crisp-lang", "crisp", ".crp"],
+        "url": "https://crisp-lang.org/",
+        "description": "Simple systems language for humans and AI agents: implicit types, ambient errors, transpiles to Rust.",
+        "softwareVersion": "1.15.0",
+        "codeRepository": "https://github.com/jose-compu/crisp",
+        "programmingLanguage": "Crisp",
+        "targetProduct": {
+          "@type": "SoftwareSourceCode",
+          "programmingLanguage": "Rust"
+        }
       }
     ]
   }
@@ -110,13 +125,14 @@
     <a href="https://github.com/jose-compu/crisp">Star on GitHub</a>
   </div>
   <header class="site-header">
-    <a class="brand" href="index.html"><img src="crisp-logo.jpg" alt="" class="brand-mark" width="28" height="31" />crisp</a>
+    <a class="brand" href="index.html"><img src="crisp-logo.jpg" alt="Crisp logo" class="brand-mark" width="28" height="31" />crisp</a>
     <nav class="site-nav">
       <a class="active" href="index.html">Home</a>
       <a href="install.html">Install</a>
       <a href="learning.html">Learning</a>
       <a href="docs.html">Docs</a>
       <a href="use-cases.html">Use cases</a>
+      <a href="agents.html">For agents</a>
       <a href="tutorial.html">Tutorial</a>
       <a class="nav-cta" href="install.html">Get started</a>
     </nav>
@@ -207,9 +223,34 @@ pub main() = {
         <a class="pill" href="use-cases.html#ffi">FFI bridges</a>
         <a class="pill" href="use-cases.html#pipelines">Data pipelines</a>
       </div>
-      <p class="cta" style="justify-content:center;margin-top:1.75rem">
+        <p class="cta" style="justify-content:center;margin-top:1.75rem">
         <a class="btn ghost" href="use-cases.html">Browse use cases →</a>
         <a class="btn" href="learning.html">Learning paths →</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="band-dark" id="for-agents">
+    <div class="wrap">
+      <h2 class="section-title">Built for AI agents</h2>
+      <p class="section-lede">Crisp keeps agent loops short: implicit types, inferred ownership, ambient errors, and a small prelude mean less syntax than Rust for the same native program. <code>crisp check</code> gives fast feedback; output is ordinary Rust for <code>rustc</code>.</p>
+      <div class="feature-grid">
+        <article class="feature">
+          <h3>Machine-readable docs</h3>
+          <p><a href="llms.txt">llms.txt</a> for a short summary, <a href="llms-full.txt">llms-full.txt</a> for syntax, prelude, and CLI tables. <a href="agents.html">Full agents page</a>.</p>
+        </article>
+        <article class="feature">
+          <h3>Simple surface</h3>
+          <p>User source uses Crisp type names (<code>int</code>, <code>str</code>, <code>vec</code>), not Rust paths. Generics from unbound <code>T</code>; fallible functions with <code>!</code>.</p>
+        </article>
+        <article class="feature">
+          <h3>Native speed</h3>
+          <p>No interpreter in the run path: emit is Rust, binaries are native. Same corpus token advantage as in <a href="llms.txt">llms.txt</a>.</p>
+        </article>
+      </div>
+      <p class="cta" style="justify-content:center;margin-top:1.75rem">
+        <a class="btn" href="agents.html">Crisp for agents →</a>
+        <a class="btn ghost" href="https://github.com/jose-compu/crisp/blob/main/AGENTS.md">AGENTS.md</a>
       </p>
     </div>
   </section>
@@ -415,7 +456,8 @@ countdown_stop(start, stop) = {
           <li><a href="docs.html">Documentation</a></li>
           <li><a href="https://github.com/jose-compu/crisp">GitHub</a></li>
           <li><a href="https://github.com/jose-compu/crisp/blob/main/docs/spec/CrispLang-SPECS-0.2.0.md">Draft spec</a></li>
-          <li><a href="llms.txt">For AI agents (llms.txt)</a></li>
+          <li><a href="agents.html">For AI agents</a></li>
+          <li><a href="llms.txt">llms.txt</a> · <a href="llms-full.txt">llms-full.txt</a></li>
         </ul>
       </div>
     </div>

@@ -2,7 +2,7 @@
 
 > High-performance prototyping language: compact `.crp` with **implicit types**, inferred ownership, and inferred errors. Compiles to ordinary Rust. The binary is native (`rustc` is the soundness boundary). Write quickly; run at Rust speed.
 
-Crisp is for engineers who want to prototype systems code directly — skip type and borrow ceremony while iterating, keep a `rustc` binary when it matters. Same program surface is **37% fewer GPT-4 tokens** than the Rust `crisp` emits, so LLM agents spend less context and generate less. Install: `cargo install crisp-lang`. Spec: v0.2.0-draft. Public release: v1.15.0. Repository: https://github.com/jose-compu/crisp. LLM summary: https://crisp-lang.org/llms.txt
+Crisp is for engineers and coding agents who want systems code without Rust ceremony in source. Same program surface is **37% fewer GPT-4 tokens** than the Rust `crisp` emits. Install: `cargo install crisp-lang --locked`. Spec: v0.2.0-draft. Public release: v1.15.0. Repository: https://github.com/jose-compu/crisp. LLM summary: https://crisp-lang.org/llms.txt · Full reference: https://crisp-lang.org/llms-full.txt · Agents: https://crisp-lang.org/agents.html
 
 ## When to use Crisp
 
@@ -50,6 +50,8 @@ v1.7.2 compiler fixes: binop grouping (`(lo + hi) / 2`, #99), nested type `use` 
 
 ## Docs
 
+- [Crisp for agents](https://crisp-lang.org/agents.html): Why agents use Crisp, install loop, machine-readable links
+- [llms-full.txt](https://crisp-lang.org/llms-full.txt): Extended syntax, prelude, and CLI reference for LLMs
 - [Home](https://crisp-lang.org/): High-performance prototyping positioning
 - [Install](https://crisp-lang.org/install.html): Install `crisp-lang` / `crisp-lsp` from crates.io or from source
 - [Tutorial](https://crisp-lang.org/tutorial.html): Guided introduction to Crisp syntax and toolchain
@@ -144,4 +146,5 @@ Sugar when a function is expected: holes (`apply(_ * 2, n)`), trailing last-arg 
 ## Optional
 
 - [Full site map](https://crisp-lang.org/sitemap.xml)
-- [robots.txt](https://crisp-lang.org/robots.txt)
+- [robots.txt](https://crisp-lang.org/robots.txt) (allows major search and AI crawlers)
+- [AGENTS.md](https://github.com/jose-compu/crisp/blob/main/AGENTS.md) in the GitHub repo

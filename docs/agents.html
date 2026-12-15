@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crisp for AI agents - simple language that compiles to native Rust</title>
+  <!-- SEO -->
+  <meta name="description" content="Why coding agents choose Crisp: implicit types, inferred ownership, ambient errors, compact .crp source, fast crisp check, native rustc binaries. llms.txt and llms-full.txt for LLMs." />
+  <meta name="keywords" content="Crisp AI agents, LLM programming, agentic coding, crisp-lang, llms.txt, compile to Rust, implicit types" />
+  <meta name="author" content="Crisp / jose-compu" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="googlebot" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://crisp-lang.org/agents.html" />
+  <link rel="alternate" type="text/plain" title="LLM summary (short)" href="https://crisp-lang.org/llms.txt" />
+  <link rel="alternate" type="text/plain" title="LLM reference (full)" href="https://crisp-lang.org/llms-full.txt" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Crisp" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://crisp-lang.org/agents.html" />
+  <meta property="og:title" content="Crisp for AI agents - simple language that compiles to native Rust" />
+  <meta property="og:description" content="Why coding agents choose Crisp: implicit types, inferred ownership, ambient errors, compact .crp source, fast crisp check, native rustc binaries." />
+  <meta property="og:image" content="https://crisp-lang.org/crisp-logo.jpg" />
+  <meta property="og:image:alt" content="Crisp programming language logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Crisp for AI agents - simple language that compiles to native Rust" />
+  <meta name="twitter:description" content="Implicit types, inferred ownership, ambient errors, compact source, native Rust emit. Machine-readable docs at llms.txt and llms-full.txt." />
+  <meta name="twitter:image" content="https://crisp-lang.org/crisp-logo.jpg" />
+  <meta name="theme-color" content="#0b1220" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://crisp-lang.org/agents.html#webpage",
+        "url": "https://crisp-lang.org/agents.html",
+        "name": "Crisp for AI agents",
+        "description": "Discoverability page for LLMs and coding agents using the Crisp language (v1.15.0).",
+        "inLanguage": "en",
+        "isPartOf": { "@id": "https://crisp-lang.org/#website" }
+      },
+      {
+        "@type": "ComputerLanguage",
+        "name": "Crisp",
+        "alternateName": ["crisp-lang", "crisp", ".crp"],
+        "url": "https://crisp-lang.org/",
+        "description": "High-performance prototyping language with implicit types that transpiles to Rust and builds native binaries via rustc.",
+        "softwareVersion": "1.15.0",
+        "codeRepository": "https://github.com/jose-compu/crisp",
+        "programmingLanguage": "Crisp",
+        "targetProduct": {
+          "@type": "SoftwareSourceCode",
+          "programmingLanguage": "Rust"
+        }
+      }
+    ]
+  }
+  </script>
+  <!-- /SEO -->
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="css/prism-crisp.css" />
+</head>
+<body>
+  <div class="announce">
+    Public release <strong>v1.15.0</strong> · Spec <strong>v0.2.0-draft</strong> ·
+    <a href="https://github.com/jose-compu/crisp">Star on GitHub</a>
+  </div>
+  <header class="site-header">
+    <a class="brand" href="index.html"><img src="crisp-logo.jpg" alt="Crisp logo" class="brand-mark" width="28" height="31" />crisp</a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <a href="install.html">Install</a>
+      <a href="learning.html">Learning</a>
+      <a href="docs.html">Docs</a>
+      <a href="use-cases.html">Use cases</a>
+      <a class="active" href="agents.html">For agents</a>
+      <a href="tutorial.html">Tutorial</a>
+      <a class="nav-cta" href="install.html">Get started</a>
+    </nav>
+  </header>
+
+  <section class="band-dark page-hero">
+    <div class="wrap hero-split">
+      <div>
+        <h1>Crisp for AI agents</h1>
+        <p class="lede">Crisp is a simple, fast language for agents that must ship <strong>native</strong> systems code. Write short <code>.crp</code> with implicit types and ambient errors; <code>crisp</code> emits ordinary Rust; <code>rustc</code> is the soundness boundary. Fewer tokens and fewer annotation steps than writing Rust directly for the same program surface.</p>
+      </div>
+      <aside class="callout">
+        <strong>Machine-readable docs</strong>
+        <a href="llms.txt">llms.txt</a> (short) · <a href="llms-full.txt">llms-full.txt</a> (reference)<br />
+        Repo: <a href="https://github.com/jose-compu/crisp/blob/main/AGENTS.md">AGENTS.md</a> on <code>main</code>
+      </aside>
+    </div>
+  </section>
+
+  <section class="band-light">
+    <div class="wrap layout-docs">
+      <div class="content">
+        <h2 id="why">Why agents use Crisp</h2>
+        <div class="feature-grid">
+          <article class="feature">
+            <h3>Implicit types</h3>
+            <p>HM-style inference and generic parameters from unbound names (`id(x: T) = x`). Everyday code does not repeat Rust type syntax.</p>
+          </article>
+          <article class="feature">
+            <h3>Inferred ownership</h3>
+            <p>A global dataflow pass chooses shared, mutable, or owned without `&` / `mut` ceremony in typical bindings.</p>
+          </article>
+          <article class="feature">
+            <h3>Ambient errors</h3>
+            <p>Mark fallible functions with <code>!</code>; <code>throw</code>, <code>catch</code>, and <code>?</code> lower to <code>Result&lt;T, CrispError&gt;</code>.</p>
+          </article>
+          <article class="feature">
+            <h3>Small prelude</h3>
+            <p>Core types, <code>print</code>, traits <code>Show</code> / <code>Eq</code> / <code>Ord</code>, and practical <code>std.*</code> shims (paths, env, json, vec, process).</p>
+          </article>
+          <article class="feature">
+            <h3>Fast loop</h3>
+            <p><code>crisp check .</code> analyzes without writing a full Cargo tree. <code>crisp run .</code> emits and runs when the agent needs output.</p>
+          </article>
+          <article class="feature">
+            <h3>Inspectable</h3>
+            <p><code>reveal</code> shows inferred types, ownership, lifetimes, error sets, and emitted Rust when debugging agent-generated code.</p>
+          </article>
+        </div>
+
+        <h2 id="tokens">Compact source</h2>
+        <p>On the v1.10.0 <code>examples/</code> corpus (same program surface, GPT-4 <code>cl100k_base</code>), Crisp source is <strong>37% fewer tokens</strong> than the Rust <code>crisp</code> emits. Typical crate as written: median <strong>28%</strong> fewer tokens. Methodology and tables: <a href="llms.txt">llms.txt</a>.</p>
+
+        <h2 id="install">Install and commands</h2>
+        <pre class="pipe">cargo install crisp-lang --locked
+crisp --version
+crisp check .
+crisp run .
+reveal .</pre>
+        <p>Requires Rust <strong>1.85+</strong>. Optional LSP: <code>cargo install crisp-lsp --locked</code>. CLI details: <a href="cli.html">CLI reference</a>.</p>
+
+        <h2 id="syntax">Syntax cheat sheet</h2>
+        <ul>
+          <li><code>x := v</code> bindings; <code>f(a) = expr</code> functions; <code>pub</code> for exports</li>
+          <li><code>type R = { f: t }</code> records; <code>shape</code> for structural types; enums with <code>|</code></li>
+          <li><code>use m { f }</code> imports; one file per module</li>
+          <li><code>f() !</code> fallible functions; <code>throw</code> / <code>catch</code> / <code>?</code></li>
+          <li><code>test</code> / <code>test_compile_fail</code> in project sources</li>
+        </ul>
+        <p>Full surface: <a href="language.html">Language summary</a>, guided path: <a href="tutorial.html">Tutorial</a>, gaps: <a href="limitations.html">Limitations</a>.</p>
+
+        <h2 id="examples">Start from examples</h2>
+        <p>Clone <a href="https://github.com/jose-compu/crisp">github.com/jose-compu/crisp</a> and run <code>crisp run examples/&lt;name&gt;</code>. Useful seeds for agents: <code>hello</code>, <code>fallible</code>, <code>vec_ops</code>, <code>rust_import</code>, <code>net_http</code>, <code>async_hello</code>, <code>design_patterns</code>.</p>
+
+        <h2 id="crawlers">For crawler authors</h2>
+        <p>Allow indexing per <a href="robots.txt">robots.txt</a>. Prefer <a href="llms-full.txt">llms-full.txt</a> for complete syntax, prelude, and install notes; <a href="llms.txt">llms.txt</a> for a shorter summary. Sitemap: <a href="sitemap.xml">sitemap.xml</a>.</p>
+      </div>
+      <nav class="side-toc" aria-label="On this page">
+        <ol>
+          <li><a class="active" href="#why"><span class="num">01</span> Why Crisp</a></li>
+          <li><a href="#tokens"><span class="num">02</span> Tokens</a></li>
+          <li><a href="#install"><span class="num">03</span> Install</a></li>
+          <li><a href="#syntax"><span class="num">04</span> Syntax</a></li>
+          <li><a href="#examples"><span class="num">05</span> Examples</a></li>
+          <li><a href="#crawlers"><span class="num">06</span> Crawlers</a></li>
+        </ol>
+      </nav>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <h4>Crisp</h4>
+        <p>Systems language that transpiles to Rust. Dual-licensed MIT OR Apache-2.0.</p>
+      </div>
+      <div>
+        <h4>Learn</h4>
+        <ul>
+          <li><a href="tutorial.html">Tutorial</a></li>
+          <li><a href="install.html">Install</a></li>
+          <li><a href="learning.html">Learning</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="https://github.com/jose-compu/crisp">GitHub</a></li>
+          <li><a href="https://github.com/jose-compu/crisp/blob/main/docs/spec/CrispLang-SPECS-0.2.0.md">Draft spec</a></li>
+          <li><a href="llms.txt">llms.txt</a> · <a href="llms-full.txt">llms-full.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="footer-copy">Spec v0.2.0-draft · Public release v1.15.0 · Not self-hosted</p>
+  </footer>
+  <script src="js/prism-core.min.js"></script>
+  <script src="js/prism-clike.min.js"></script>
+  <script src="js/prism-bash.min.js"></script>
+  <script src="js/prism-crisp.js"></script>
+  <script src="js/site-highlight.js"></script>
+</body>
+</html>

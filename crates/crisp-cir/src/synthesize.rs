@@ -58,6 +58,10 @@ fn lower_default_expr(expr: &crisp_ast::expr::Expr) -> CirExpr {
             value: s.clone(),
             span: expr.span,
         },
+        ExprKind::UInt(n) => CirExpr::UInt {
+            value: *n,
+            span: expr.span,
+        },
         ExprKind::Int(n) => CirExpr::Int {
             value: *n,
             span: expr.span,
@@ -76,10 +80,15 @@ fn lower_default_expr(expr: &crisp_ast::expr::Expr) -> CirExpr {
             let ty = match &lowered {
                 CirExpr::Float { .. } => CirTy::Float,
                 CirExpr::Int { .. } => CirTy::Int,
+                CirExpr::UInt { .. } => CirTy::Named {
+                    name: "u128".into(),
+                    args: vec![],
+                },
                 CirExpr::Ident {
                     ty: CirTy::Bool, ..
                 }
-                | CirExpr::Bool { .. } => CirTy::Bool,
+                | CirExpr::Bool { .. }
+                | CirExpr::Char { .. } => CirTy::Char,
                 CirExpr::Unary { ty, .. } => ty.clone(),
                 _ => CirTy::Error,
             };
@@ -87,6 +96,7 @@ fn lower_default_expr(expr: &crisp_ast::expr::Expr) -> CirExpr {
                 op: match op {
                     UnaryOp::Neg => CirUnaryOp::Neg,
                     UnaryOp::Not => CirUnaryOp::Not,
+                    UnaryOp::BitNot => CirUnaryOp::BitNot,
                 },
                 expr: Box::new(lowered),
                 ty,

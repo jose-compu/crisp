@@ -471,7 +471,7 @@ fn emit_expr_inner(
         ExprKind::Unary { op, expr: inner } => {
             let op_s = match op {
                 crisp_ast::expr::UnaryOp::Neg => "-",
-                crisp_ast::expr::UnaryOp::Not => "!",
+                crisp_ast::expr::UnaryOp::Not | crisp_ast::expr::UnaryOp::BitNot => "!",
             };
             let _ = write!(out, "{op_s}");
             let paren = matches!(inner.kind, ExprKind::Binary { .. });

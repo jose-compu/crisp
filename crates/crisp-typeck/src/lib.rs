@@ -3,6 +3,7 @@
 mod display;
 mod env;
 mod infer;
+mod int_width;
 mod types;
 mod unify;
 mod warning;

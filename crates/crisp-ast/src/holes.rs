@@ -139,6 +139,7 @@ fn count_in(expr: &Expr, n: &mut usize) {
             }
         }
         ExprKind::Int(_)
+        | ExprKind::UInt(_)
         | ExprKind::Float(_)
         | ExprKind::Bool(_)
         | ExprKind::Char(_)

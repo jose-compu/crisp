@@ -2,7 +2,8 @@
 
 use crate::ice::map_rustc_failure;
 use crate::project::emit_dir;
-use std::path::Path;
+use crisp_manifest::read_manifest;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use thiserror::Error;
 
@@ -46,21 +47,21 @@ pub fn cargo_build(
     run_cargo(crate_root, "build", main_source, source_map)
 }
 
+fn crisp_crate_root(crate_root: &Path) -> PathBuf {
+    crate_root
+        .canonicalize()
+        .unwrap_or_else(|_| crate_root.to_path_buf())
+}
+
 /// Cargo invoked against `target/rust/Cargo.toml` with cwd = Crisp crate root (#106).
 fn cargo_command(crate_root: &Path, subcommand: &str) -> Command {
-    let manifest = emit_dir(crate_root).join("Cargo.toml");
+    let root = crisp_crate_root(crate_root);
+    let manifest = root.join("target/rust/Cargo.toml");
     let mut cmd = Command::new("cargo");
     cmd.arg(subcommand);
     cmd.arg("--manifest-path").arg(&manifest);
-    cmd.current_dir(crate_root);
-    match crate_root.canonicalize() {
-        Ok(root) => {
-            cmd.env("CRISP_CRATE_ROOT", root);
-        }
-        Err(_) => {
-            cmd.env("CRISP_CRATE_ROOT", crate_root);
-        }
-    }
+    cmd.current_dir(&root);
+    cmd.env("CRISP_CRATE_ROOT", &root);
     cmd
 }
 
@@ -100,13 +101,62 @@ fn run_cargo(
     }
 }
 
+fn debug_bin_path(crate_root: &Path, bin_name: &str) -> PathBuf {
+    let mut bin = emit_dir(crate_root)
+        .join("target")
+        .join("debug")
+        .join(bin_name);
+    if cfg!(windows) {
+        bin.set_extension("exe");
+    }
+    bin
+}
+
+fn ensure_bin_built(crate_root: &Path, bin_name: &str) -> Result<(), CargoError> {
+    let bin = debug_bin_path(crate_root, bin_name);
+    if bin.is_file() {
+        return Ok(());
+    }
+    let out = cargo_command(crate_root, "build")
+        .arg("--bin")
+        .arg(bin_name)
+        .output();
+    match out {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            return Err(CargoError::BuildFailed(format!("{stdout}\n{stderr}")));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(CargoError::NotFound),
+        Err(e) => return Err(CargoError::Io(e)),
+    }
+    if !bin.is_file() {
+        return Err(CargoError::BuildFailed(format!(
+            "cargo build --bin {bin_name} finished but binary is missing at {}",
+            bin.display()
+        )));
+    }
+    Ok(())
+}
+
 pub fn cargo_run(crate_root: &Path) -> Result<std::process::Output, CargoError> {
-    let output = cargo_command(crate_root, "run").arg("--quiet").output();
+    let manifest = read_manifest(crate_root)
+        .map_err(|e| CargoError::BuildFailed(format!("read crisp.toml: {e}")))?;
+    let bin_name = manifest.name.clone();
+    ensure_bin_built(crate_root, &bin_name)?;
+    let bin = debug_bin_path(crate_root, &bin_name);
+    let root = crisp_crate_root(crate_root);
+    let mut cmd = Command::new(&bin);
+    cmd.current_dir(&root);
+    cmd.env("CRISP_CRATE_ROOT", &root);
+    let output = cmd.output();
     match output {
         Ok(out) if out.status.success() => Ok(out),
         Ok(out) => {
             let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-            Err(CargoError::BuildFailed(stderr))
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            Err(CargoError::BuildFailed(format!("{stdout}\n{stderr}")))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(CargoError::NotFound),
         Err(e) => Err(CargoError::Io(e)),
@@ -134,6 +184,18 @@ mod tests {
     use std::path::PathBuf;
 
     fn write_probe_project(root: &Path) {
+        fs::write(
+            root.join("crisp.toml"),
+            r#"[package]
+name = "cwd_probe"
+version = "0.1.0"
+edition = "2021"
+
+[build]
+target = "rust"
+"#,
+        )
+        .unwrap();
         let emit = emit_dir(root);
         fs::create_dir_all(emit.join("src")).unwrap();
         fs::write(

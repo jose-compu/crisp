@@ -204,6 +204,176 @@ pub fn std_functions() -> &'static [StdFn] {
             name: "windows",
             rust_path: "__crisp_windows",
         },
+        StdFn {
+            module: "std.prelude",
+            name: "hex",
+            rust_path: "__crisp_hex",
+        },
+        StdFn {
+            module: "std.char",
+            name: "chars",
+            rust_path: "__crisp_chars",
+        },
+        StdFn {
+            module: "std.char",
+            name: "code",
+            rust_path: "__crisp_code",
+        },
+        StdFn {
+            module: "std.char",
+            name: "from_code",
+            rust_path: "__crisp_from_code",
+        },
+        StdFn {
+            module: "std.char",
+            name: "is_ascii",
+            rust_path: "__crisp_char_is_ascii",
+        },
+        StdFn {
+            module: "std.char",
+            name: "is_alphanumeric",
+            rust_path: "__crisp_char_is_alphanumeric",
+        },
+        StdFn {
+            module: "std.char",
+            name: "is_whitespace",
+            rust_path: "__crisp_char_is_whitespace",
+        },
+        StdFn {
+            module: "std.char",
+            name: "is_control",
+            rust_path: "__crisp_char_is_control",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "regex",
+            rust_path: "__crisp_regex_new",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "is_match",
+            rust_path: "__crisp_regex_is_match",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "find_line",
+            rust_path: "__crisp_regex_find_line",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "replace_all",
+            rust_path: "__crisp_regex_replace_all",
+        },
+        StdFn {
+            module: "std.json",
+            name: "parse_json",
+            rust_path: "__crisp_json_parse",
+        },
+        StdFn {
+            module: "std.json",
+            name: "get",
+            rust_path: "__crisp_json_get",
+        },
+        StdFn {
+            module: "std.json",
+            name: "set",
+            rust_path: "__crisp_json_set",
+        },
+        StdFn {
+            module: "std.json",
+            name: "push",
+            rust_path: "__crisp_json_push",
+        },
+        StdFn {
+            module: "std.json",
+            name: "len",
+            rust_path: "__crisp_json_len",
+        },
+        StdFn {
+            module: "std.json",
+            name: "to_json",
+            rust_path: "__crisp_json_to_string",
+        },
+        StdFn {
+            module: "std.json",
+            name: "to_json_pretty",
+            rust_path: "__crisp_json_to_string_pretty",
+        },
+        StdFn {
+            module: "std.json",
+            name: "json_escape",
+            rust_path: "__crisp_json_escape",
+        },
+        StdFn {
+            module: "std.fs",
+            name: "walk",
+            rust_path: "__crisp_walk",
+        },
+        StdFn {
+            module: "std.fs",
+            name: "metadata",
+            rust_path: "__crisp_metadata",
+        },
+        StdFn {
+            module: "std.path",
+            name: "basename",
+            rust_path: "__crisp_basename",
+        },
+        StdFn {
+            module: "std.path",
+            name: "extension",
+            rust_path: "__crisp_extension",
+        },
+        StdFn {
+            module: "std.path",
+            name: "dirname",
+            rust_path: "__crisp_dirname",
+        },
+        StdFn {
+            module: "std.path",
+            name: "strip_prefix",
+            rust_path: "__crisp_strip_prefix",
+        },
+        StdFn {
+            module: "std.path",
+            name: "canonicalize",
+            rust_path: "__crisp_canonicalize",
+        },
+        StdFn {
+            module: "std.path",
+            name: "normalize_slashes",
+            rust_path: "__crisp_normalize_slashes",
+        },
+        StdFn {
+            module: "std.process",
+            name: "argv",
+            rust_path: "__crisp_argv",
+        },
+        StdFn {
+            module: "std.process",
+            name: "exit",
+            rust_path: "__crisp_exit",
+        },
+        StdFn {
+            module: "std.process",
+            name: "eprint",
+            rust_path: "__crisp_eprint",
+        },
+        StdFn {
+            module: "std.env",
+            name: "pkg_version",
+            rust_path: "__crisp_pkg_version",
+        },
+        StdFn {
+            module: "std.process",
+            name: "run",
+            rust_path: "__crisp_run",
+        },
+        StdFn {
+            module: "std.process",
+            name: "run_capped",
+            rust_path: "__crisp_run_capped",
+        },
     ]
 }
 

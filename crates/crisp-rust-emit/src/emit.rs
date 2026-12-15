@@ -28,6 +28,7 @@ fn is_crate_root_path(path: &str) -> bool {
 
 pub fn emit_crate(cir: &CirCrate) -> EmitResult {
     let mut map = EmitSourceMap::default();
+    map.package_version = cir.package_version.clone();
     map.set_type_modules(collect_type_modules(cir));
     map.set_rust_extern_spans(cir.rust_extern_spans.clone());
     map.set_rust_extern_vec_params(cir.rust_extern_vec_params.clone());
@@ -253,6 +254,8 @@ fn emit_prelude(out: &mut String, cir: &CirCrate) {
         let _ = writeln!(out);
     }
     emit_std_trait_shims(out, cir);
+    crate::stdlib_emit::emit_std_prelude_extra(out, cir);
+    let _ = write!(out, "{}", crate::stdlib_emit::stdlib_support_snippet(cir));
     for shape in &cir.shape_traits {
         emit_shape_trait(out, shape);
     }
@@ -988,7 +991,12 @@ fn emit_stmt(
     }
 }
 
-fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut EmitSourceMap) {
+pub(crate) fn emit_expr(
+    out: &mut String,
+    expr: &CirExpr,
+    current_module: &str,
+    map: &mut EmitSourceMap,
+) {
     match expr {
         CirExpr::Unit { span } => {
             map.record(out.len() as u32, *span);
@@ -998,9 +1006,17 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
             map.record(out.len() as u32, *span);
             let _ = write!(out, "{value}");
         }
+        CirExpr::UInt { value, span } => {
+            map.record(out.len() as u32, *span);
+            let _ = write!(out, "{value}u128");
+        }
         CirExpr::Bool { value, span } => {
             map.record(out.len() as u32, *span);
             let _ = write!(out, "{value}");
+        }
+        CirExpr::Char { value, span } => {
+            map.record(out.len() as u32, *span);
+            let _ = write!(out, "{:?}", *value);
         }
         CirExpr::Float { value, span } => {
             map.record(out.len() as u32, *span);
@@ -1035,6 +1051,21 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
                 let _ = write!(out, ") as f64).powf((");
                 emit_expr(out, right, current_module, map);
                 let _ = write!(out, ") as f64)");
+            } else if matches!(
+                *op,
+                CirBinOp::WrappingAdd | CirBinOp::WrappingSub | CirBinOp::WrappingMul
+            ) {
+                let (left_e, right_e, method) = match op {
+                    CirBinOp::WrappingAdd => (left, right, "wrapping_add"),
+                    CirBinOp::WrappingSub => (left, right, "wrapping_sub"),
+                    CirBinOp::WrappingMul => (left, right, "wrapping_mul"),
+                    _ => unreachable!(),
+                };
+                let _ = write!(out, "((");
+                emit_expr(out, left_e, current_module, map);
+                let _ = write!(out, ")).{method}((");
+                emit_expr(out, right_e, current_module, map);
+                let _ = write!(out, "))");
             } else if *op == CirBinOp::In {
                 if expr_is_vec_container(right) {
                     emit_vec_receiver(out, right, current_module, map);
@@ -1068,7 +1099,7 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
             map.record(out.len() as u32, *span);
             let op_s = match op {
                 CirUnaryOp::Neg => "-",
-                CirUnaryOp::Not => "!",
+                CirUnaryOp::Not | CirUnaryOp::BitNot => "!",
                 CirUnaryOp::Deref => "*",
             };
             let _ = write!(out, "{op_s}");
@@ -1087,6 +1118,22 @@ fn emit_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut E
                 }
                 CirTy::Int | CirTy::UInt => {
                     let _ = write!(out, " as i64");
+                }
+                CirTy::Named { name, args } if args.is_empty() => {
+                    if matches!(
+                        name.as_str(),
+                        "u8" | "u16"
+                            | "u32"
+                            | "u64"
+                            | "u128"
+                            | "i8"
+                            | "i16"
+                            | "i32"
+                            | "i64"
+                            | "i128"
+                    ) {
+                        let _ = write!(out, " as {name}");
+                    }
                 }
                 _ => {}
             }
@@ -1814,9 +1861,11 @@ fn walk_expr_index_assign(expr: &CirExpr, names: &mut HashSet<String>) {
         }
         CirExpr::Unit { .. }
         | CirExpr::Int { .. }
+        | CirExpr::UInt { .. }
         | CirExpr::Float { .. }
         | CirExpr::Str { .. }
         | CirExpr::Bool { .. }
+        | CirExpr::Char { .. }
         | CirExpr::Ident { .. }
         | CirExpr::Continue { .. } => {}
     }
@@ -1944,6 +1993,12 @@ fn emit_call_expr(
         return;
     }
     if let Some(path) = std_rust_path(callee_module, callee) {
+        if path.starts_with("__crisp_") {
+            let pv = map.package_version.clone();
+            if crate::stdlib_emit::try_emit_stdlib_call(out, path, args, current_module, map, &pv) {
+                return;
+            }
+        }
         match path {
             "Vec::new" => {
                 let _ = write!(
@@ -2055,6 +2110,13 @@ fn emit_call_expr(
                 let _ = write!(out, ".windows((");
                 emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
                 let _ = write!(out, ") as usize).map(|w| w.to_vec()).collect::<Vec<_>>()");
+            }
+            "__crisp_hex" if args.len() >= 2 => {
+                let _ = write!(out, "format!(\"{{:0width$x}}\", (");
+                emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+                let _ = write!(out, ") as u128, width = (");
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+                let _ = write!(out, ") as usize)");
             }
             "tokio::time::sleep" if !args.is_empty() => {
                 let _ = write!(
@@ -2389,7 +2451,7 @@ fn tail_is_effect(tail: &CirExpr) -> bool {
     matches!(tail, CirExpr::Print { .. })
 }
 
-fn emit_call_arg(
+pub(crate) fn emit_call_arg(
     out: &mut String,
     expr: &CirExpr,
     mode: crisp_ownership::OwnershipMode,
@@ -2496,6 +2558,12 @@ fn binop_rust(op: CirBinOp) -> &'static str {
         CirBinOp::Sub => "-",
         CirBinOp::Mul => "*",
         CirBinOp::Div => "/",
+        CirBinOp::Mod => "%",
+        CirBinOp::Shl => "<<",
+        CirBinOp::Shr => ">>",
+        CirBinOp::BitAnd => "&",
+        CirBinOp::BitXor => "^",
+        CirBinOp::BitOr => "|",
         CirBinOp::Eq => "==",
         CirBinOp::Ne => "!=",
         CirBinOp::Lt => "<",
@@ -2507,6 +2575,9 @@ fn binop_rust(op: CirBinOp) -> &'static str {
         CirBinOp::Pow => ".powf",
         CirBinOp::Concat => "+",
         CirBinOp::In => "in",
+        CirBinOp::WrappingAdd | CirBinOp::WrappingSub | CirBinOp::WrappingMul => {
+            unreachable!("wrapping ops use method emit")
+        }
     }
 }
 
@@ -2702,6 +2773,7 @@ fn format_ty_in(
         CirTy::Named { name, args } if args.is_empty() => match name.as_str() {
             "vec" => "Vec<i64>".into(),
             "json" | "serde_json::Value" => "serde_json::Value".into(),
+            "Regex" => "regex::Regex".into(),
             "map" => "std::collections::HashMap<String, i64>".into(),
             "set" => "std::collections::HashSet<i64>".into(),
             other => qualify_type_name(other, current_module, type_modules),

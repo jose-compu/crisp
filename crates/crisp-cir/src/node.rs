@@ -17,6 +17,9 @@ pub struct CirCrate {
     pub rust_import_crates: std::collections::BTreeMap<String, String>,
     /// `extern rust` vec param → emit `.as_slice()` (`float`/`int`/`str`/`bool`, #153 / #158).
     pub rust_extern_vec_params: std::collections::BTreeMap<(String, String), Vec<bool>>,
+    pub inject_rust_deps: std::collections::BTreeSet<String>,
+    pub regex_statics: Vec<(String, String)>,
+    pub package_version: String,
 }
 
 #[derive(Debug, Clone)]
@@ -219,6 +222,10 @@ pub enum CirExpr {
         value: i64,
         span: Span,
     },
+    UInt {
+        value: u128,
+        span: Span,
+    },
     Float {
         value: f64,
         span: Span,
@@ -229,6 +236,10 @@ pub enum CirExpr {
     },
     Bool {
         value: bool,
+        span: Span,
+    },
+    Char {
+        value: char,
         span: Span,
     },
     Ident {
@@ -500,6 +511,7 @@ pub enum CirFormatPart {
 pub enum CirUnaryOp {
     Neg,
     Not,
+    BitNot,
     /// Read a `LazyLock` scalar constant (#185).
     Deref,
 }
@@ -511,7 +523,16 @@ pub enum CirBinOp {
     Sub,
     Mul,
     Div,
+    Mod,
     Pow,
+    WrappingAdd,
+    WrappingSub,
+    WrappingMul,
+    Shl,
+    Shr,
+    BitAnd,
+    BitXor,
+    BitOr,
     Eq,
     Ne,
     Lt,
@@ -528,8 +549,16 @@ impl CirBinOp {
     pub fn rust_prec(self) -> u8 {
         match self {
             CirBinOp::Pow => 8,
-            CirBinOp::Mul | CirBinOp::Div => 7,
-            CirBinOp::Add | CirBinOp::Sub | CirBinOp::Concat => 6,
+            CirBinOp::Mul | CirBinOp::Div | CirBinOp::Mod | CirBinOp::WrappingMul => 7,
+            CirBinOp::Add
+            | CirBinOp::Sub
+            | CirBinOp::Concat
+            | CirBinOp::WrappingAdd
+            | CirBinOp::WrappingSub => 6,
+            CirBinOp::Shl | CirBinOp::Shr => 5,
+            CirBinOp::BitAnd => 4,
+            CirBinOp::BitXor => 3,
+            CirBinOp::BitOr => 2,
             CirBinOp::Eq
             | CirBinOp::Ne
             | CirBinOp::Lt

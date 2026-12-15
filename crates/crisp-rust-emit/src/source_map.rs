@@ -12,6 +12,7 @@ pub struct EmitSourceMap {
     rust_extern_vec_params: BTreeMap<(String, String), Vec<bool>>,
     /// Locals / params that are `IndexAssign` bases in the function being emitted (#141).
     pub(crate) index_mut_names: HashSet<String>,
+    pub(crate) package_version: String,
 }
 
 impl EmitSourceMap {

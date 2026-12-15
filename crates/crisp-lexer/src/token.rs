@@ -2,6 +2,7 @@
 pub enum TokenKind {
     // Literals
     Int(i64),
+    UInt(u128),
     Float(f64),
     String(String),
     /// `r"…"` — no escapes and no `{…}` interpolation (#181).
@@ -35,6 +36,9 @@ pub enum TokenKind {
     StarEq,
     SlashEq,
     PercentEq,
+    PlusPercent,
+    MinusPercent,
+    StarPercent,
     AmpMut,
     Arrow,
     Shl,

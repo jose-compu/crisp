@@ -11,6 +11,7 @@ rust-version.workspace = true
 [dependencies]
 crisp-ast.workspace = true
 crisp-resolve.workspace = true
+regex-syntax = "0.8"
 thiserror.workspace = true
 
 [dev-dependencies]

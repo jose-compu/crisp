@@ -1,0 +1,13 @@
+-- std.json get/set/push/len without breaking vec len (#191, #169)
+
+doc() = { items: [], name: "crisp" }
+
+pub main() = {
+    v := doc()
+    print(get(v, "name"))
+    v2 := set(v, "name", "ok")
+    match parse_json("[1]") {
+        some(arr) -> print(len(push(arr, 2)))
+        none -> print("fail")
+    }
+}

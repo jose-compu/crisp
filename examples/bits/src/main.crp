@@ -1,0 +1,22 @@
+FNV_OFFSET = 14695981039346656037
+FNV_PRIME = 1099511628211
+
+pub fnv1a_128_ascii(s: str) -> u128 = {
+    h mut:= FNV_OFFSET as u128
+    for c in chars(s) {
+        b := code(c) as u128
+        h = h ^^^ b
+        h = h *% (FNV_PRIME as u128)
+    }
+    h
+}
+
+pub main() = {
+    empty := fnv1a_128_ascii("")
+    assert_eq(hex(empty, 32), "6c62272e07bb014262b821756295c58d")
+    mask := (255 &&& 15) as u128
+    assert_eq(mask, 15 as u128)
+    shifted := (1 as u128) << 2
+    assert_eq(shifted, 4 as u128)
+    print(hex(fnv1a_128_ascii("hello"), 32))
+}

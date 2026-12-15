@@ -9,6 +9,7 @@ use std::collections::HashSet;
 /// Prelude / builtin names that are never implicit parameters.
 pub const PRELUDE_TYPE_NAMES: &[&str] = &[
     "int", "uint", "float", "bool", "char", "str", "json", "Never", "vec", "map", "set", "Self",
+    "u8", "u16", "u32", "u64", "u128", "i8", "i16", "i32", "i64", "i128",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

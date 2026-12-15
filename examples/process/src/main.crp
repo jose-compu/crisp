@@ -1,0 +1,6 @@
+-- std.process and env (#190)
+
+pub main() = {
+    print(pkg_version())
+    print(env_or("CRISP_PROCESS_TEST_MISSING", "fallback"))
+}

@@ -9,6 +9,7 @@ pub struct Expr {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
     Int(i64),
+    UInt(u128),
     Float(f64),
     Bool(bool),
     Char(char),
@@ -195,6 +196,8 @@ pub enum Ownership {
 pub enum UnaryOp {
     Not,
     Neg,
+    /// Bitwise complement (`~x`, spec §2.5, #186).
+    BitNot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,6 +221,10 @@ pub enum BinaryOp {
     BitXor,
     Shl,
     Shr,
+    /// Wrapping add/sub/mul (`+%`, `-%`, `*%`, #186).
+    WrappingAdd,
+    WrappingSub,
+    WrappingMul,
     Concat,
     /// `x in xs` / `pat in s` (#193).
     In,
@@ -228,7 +235,8 @@ impl BinaryOp {
     pub fn rust_prec(self) -> u8 {
         match self {
             BinaryOp::Pow => 8,
-            BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod => 7,
+            BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod | BinaryOp::WrappingMul => 7,
+            BinaryOp::WrappingAdd | BinaryOp::WrappingSub => 6,
             BinaryOp::Add | BinaryOp::Sub | BinaryOp::Concat => 6,
             BinaryOp::Shl | BinaryOp::Shr => 5,
             BinaryOp::BitAnd => 4,

@@ -6,9 +6,10 @@ pub fn prelude_symbols() -> Vec<Symbol> {
     let module = "std.prelude".to_string();
     let span = Span::default();
     let types = [
-        "int", "uint", "float", "bool", "char", "str", "json", "Never", "vec", "map", "set",
+        "int", "uint", "float", "bool", "char", "str", "json", "Never", "vec", "map", "set", "u8",
+        "u16", "u32", "u64", "u128", "i8", "i16", "i32", "i64", "i128",
     ];
-    let fns = ["log", "print", "some", "none", "assert_eq"];
+    let fns = ["log", "print", "some", "none", "assert_eq", "hex"];
     // Spec §15.4 — compiler-injected shims (Show→Display, Eq→PartialEq/Eq, Ord→Ord).
     let traits = ["Show", "Eq", "Ord", "Add", "Sub", "Mul", "Div"];
 

@@ -1,0 +1,5 @@
+headline: Read JSON, walk a tree, match once, and use the bitwise operators
+benefit1: get, set, push, pretty-print, and the line of a key
+benefit2: a directory walk that prunes and does not follow symlinks
+benefit3: a regex literal compiled once, plus chars and u8 through u128
+tagline: Crisp Programming Language · v1.15.0

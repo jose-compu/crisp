@@ -185,6 +185,10 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     return Ok(TokenKind::PlusPlus);
                 }
+                if self.peek() == Some('%') {
+                    self.bump();
+                    return Ok(TokenKind::PlusPercent);
+                }
                 if self.peek() == Some('=') {
                     self.bump();
                     return Ok(TokenKind::PlusEq);
@@ -196,6 +200,10 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     return Ok(TokenKind::Arrow);
                 }
+                if self.peek() == Some('%') {
+                    self.bump();
+                    return Ok(TokenKind::MinusPercent);
+                }
                 if self.peek() == Some('=') {
                     self.bump();
                     return Ok(TokenKind::MinusEq);
@@ -206,6 +214,10 @@ impl<'a> Lexer<'a> {
                 if self.peek() == Some('*') {
                     self.bump();
                     return Ok(TokenKind::StarStar);
+                }
+                if self.peek() == Some('%') {
+                    self.bump();
+                    return Ok(TokenKind::StarPercent);
                 }
                 if self.peek() == Some('=') {
                     self.bump();
@@ -311,8 +323,24 @@ impl<'a> Lexer<'a> {
             '~' => return Ok(TokenKind::Tilde),
             '?' => return Ok(TokenKind::Question),
             '\'' => {
+                if self.peek() == Some('\\') {
+                    return self.scan_char(start);
+                }
                 if self.peek().is_some_and(is_ident_start) {
-                    return self.scan_lifetime();
+                    let ch = self.bump().unwrap();
+                    if self.peek() == Some('\'') {
+                        self.bump();
+                        return Ok(TokenKind::Char(ch));
+                    }
+                    let mut name = String::from(ch);
+                    while let Some(c) = self.peek() {
+                        if is_ident_continue(c) {
+                            name.push(self.bump().unwrap());
+                        } else {
+                            break;
+                        }
+                    }
+                    return Ok(TokenKind::Lifetime(name));
                 }
                 return self.scan_char(start);
             }
@@ -353,18 +381,6 @@ impl<'a> Lexer<'a> {
         }
         let _ = start;
         Ok(TokenKind::Ident(name))
-    }
-
-    fn scan_lifetime(&mut self) -> Result<TokenKind, LexError> {
-        let mut name = String::new();
-        while let Some(c) = self.peek() {
-            if is_ident_continue(c) {
-                name.push(self.bump().unwrap());
-            } else {
-                break;
-            }
-        }
-        Ok(TokenKind::Lifetime(name))
     }
 
     fn scan_char(&mut self, start: u32) -> Result<TokenKind, LexError> {
@@ -530,9 +546,12 @@ impl<'a> Lexer<'a> {
         }
 
         let clean = text.replace('_', "");
-        let v: i64 = i64::from_str_radix(&clean, base)
+        if let Ok(v) = i64::from_str_radix(&clean, base) {
+            return Ok(TokenKind::Int(v));
+        }
+        let v = u128::from_str_radix(&clean, base)
             .map_err(|_| LexError::InvalidNumber { pos: start })?;
-        Ok(TokenKind::Int(v))
+        Ok(TokenKind::UInt(v))
     }
 
     fn scan_digits(&mut self, base: u32, start: u32) -> Result<TokenKind, LexError> {
@@ -551,9 +570,13 @@ impl<'a> Lexer<'a> {
         if text.is_empty() {
             return Err(LexError::InvalidNumber { pos: start });
         }
-        let v = i64::from_str_radix(&text.replace('_', ""), base)
+        let clean = text.replace('_', "");
+        if let Ok(v) = i64::from_str_radix(&clean, base) {
+            return Ok(TokenKind::Int(v));
+        }
+        let v = u128::from_str_radix(&clean, base)
             .map_err(|_| LexError::InvalidNumber { pos: start })?;
-        Ok(TokenKind::Int(v))
+        Ok(TokenKind::UInt(v))
     }
 }
 

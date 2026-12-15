@@ -1,0 +1,9 @@
+-- std.regex with LazyLock hoist for literal patterns (#184)
+
+pub main() = {
+    re := regex("^ab+$")
+    print(is_match(re, "abb"))
+    text := "ok\nWARN: disk\nfail"
+    print(find_line(regex("WARN"), text))
+    print(replace_all(regex("a+"), "baaac", "X"))
+}

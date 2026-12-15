@@ -35,6 +35,21 @@ pub struct EmitOutput {
     pub source_map: EmitSourceMap,
 }
 
+fn merge_cir_deps(deps: &mut Vec<crisp_manifest::ResolvedDependency>, cir: &CirCrate) {
+    for name in &cir.inject_rust_deps {
+        if deps.iter().any(|d| d.name == *name) {
+            continue;
+        }
+        deps.push(crisp_manifest::ResolvedDependency {
+            name: name.clone(),
+            version: "1".into(),
+            rust: true,
+            features: vec![],
+            path: None,
+        });
+    }
+}
+
 pub fn analyze_and_build_cir(crate_root: &Path) -> Result<CirCrate, PipelineError> {
     verify_sealed_api(crate_root)?;
     let _ = resolve_rustc_fallbacks(crate_root);
@@ -44,7 +59,8 @@ pub fn analyze_and_build_cir(crate_root: &Path) -> Result<CirCrate, PipelineErro
 fn emit_to_target_unlocked(crate_root: &Path) -> Result<EmitOutput, PipelineError> {
     let cir = analyze_and_build_cir(crate_root)?;
     let manifest = read_manifest(crate_root).context("read crisp.toml")?;
-    let deps = resolve_dependencies(&manifest);
+    let mut deps = resolve_dependencies(&manifest);
+    merge_cir_deps(&mut deps, &cir);
     let emitted = emit_crate(&cir);
     let out_dir = write_cargo_project_unlocked(crate_root, &emitted, &manifest, &deps, None)
         .context("write target/rust")?;

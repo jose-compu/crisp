@@ -1,0 +1,14 @@
+-- std.char helpers (#187)
+
+sample() = '世'
+
+test "code and from_code" = {
+    c := sample()
+    assert_eq(code(c), 19990)
+    assert_eq(from_code(19990), some(sample()))
+}
+
+pub main() = {
+    cs := chars("a世b")
+    print(code(sample()))
+}

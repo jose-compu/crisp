@@ -906,7 +906,7 @@ impl Parser {
     }
 
     fn parse_equality(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.parse_comparison()?;
+        let mut left = self.parse_bit_or()?;
         while matches!(
             self.peek_kind(),
             TokenKind::EqEq | TokenKind::Ne | TokenKind::Kw(Kw::In)
@@ -917,7 +917,7 @@ impl Parser {
                 TokenKind::Kw(Kw::In) => BinaryOp::In,
                 _ => unreachable!(),
             };
-            let right = self.parse_comparison()?;
+            let right = self.parse_bit_or()?;
             let span = left.span.merge(right.span);
             left = Expr {
                 kind: ExprKind::Binary {
@@ -931,8 +931,59 @@ impl Parser {
         Ok(left)
     }
 
+    fn parse_bit_or(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_bit_xor()?;
+        while self.match_token(TokenKind::PipePipePipe) {
+            let right = self.parse_bit_xor()?;
+            let span = left.span.merge(right.span);
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinaryOp::BitOr,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_bit_xor(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_bit_and()?;
+        while self.match_token(TokenKind::CaretCaretCaret) {
+            let right = self.parse_bit_and()?;
+            let span = left.span.merge(right.span);
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinaryOp::BitXor,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_bit_and(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_comparison()?;
+        while self.match_token(TokenKind::AmpAmpAmp) {
+            let right = self.parse_comparison()?;
+            let span = left.span.merge(right.span);
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinaryOp::BitAnd,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
     fn parse_comparison(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.parse_concat()?;
+        let mut left = self.parse_shift()?;
         if is_control_expr(&left.kind) {
             return Ok(left);
         }
@@ -947,6 +998,32 @@ impl Parser {
                 TokenKind::Ge => BinaryOp::Ge,
                 _ => unreachable!(),
             };
+            let right = self.parse_shift()?;
+            let span = left.span.merge(right.span);
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_shift(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_concat()?;
+        if is_control_expr(&left.kind) {
+            return Ok(left);
+        }
+        loop {
+            let op = match self.peek_kind() {
+                TokenKind::Shl => BinaryOp::Shl,
+                TokenKind::Shr => BinaryOp::Shr,
+                _ => break,
+            };
+            self.advance();
             let right = self.parse_concat()?;
             let span = left.span.merge(right.span);
             left = Expr {
@@ -974,6 +1051,8 @@ impl Parser {
             let op = match self.peek_kind() {
                 TokenKind::Plus => BinaryOp::Add,
                 TokenKind::Minus => BinaryOp::Sub,
+                TokenKind::PlusPercent => BinaryOp::WrappingAdd,
+                TokenKind::MinusPercent => BinaryOp::WrappingSub,
                 _ => break,
             };
             self.advance();
@@ -1001,6 +1080,7 @@ impl Parser {
                 TokenKind::Star => BinaryOp::Mul,
                 TokenKind::Slash => BinaryOp::Div,
                 TokenKind::Percent => BinaryOp::Mod,
+                TokenKind::StarPercent => BinaryOp::WrappingMul,
                 _ => break,
             };
             self.advance();
@@ -1054,6 +1134,17 @@ impl Parser {
             return Ok(Expr {
                 kind: ExprKind::Unary {
                     op: UnaryOp::Neg,
+                    expr: Box::new(expr),
+                },
+                span: Span::new(start, end),
+            });
+        }
+        if self.match_token(TokenKind::Tilde) {
+            let expr = self.parse_unary()?;
+            let end = expr.span.end;
+            return Ok(Expr {
+                kind: ExprKind::Unary {
+                    op: UnaryOp::BitNot,
                     expr: Box::new(expr),
                 },
                 span: Span::new(start, end),
@@ -1280,6 +1371,13 @@ impl Parser {
                 self.advance();
                 Ok(Expr {
                     kind: ExprKind::Int(n),
+                    span: Span::new(start, self.previous_end()),
+                })
+            }
+            TokenKind::UInt(n) => {
+                self.advance();
+                Ok(Expr {
+                    kind: ExprKind::UInt(n),
                     span: Span::new(start, self.previous_end()),
                 })
             }

@@ -3,6 +3,14 @@
 use crisp_cir::CirBuilder;
 use crisp_rust_emit::{PipelineError, build_emitted, emit_crate, run_emitted};
 use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// Serialize emit/build against `examples/*/target/rust` (parallel tests race).
+static EXAMPLE_TARGET: Mutex<()> = Mutex::new(());
+
+fn lock_example_target() -> std::sync::MutexGuard<'static, ()> {
+    EXAMPLE_TARGET.lock().unwrap_or_else(|p| p.into_inner())
+}
 
 fn example(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -12,6 +20,7 @@ fn example(name: &str) -> PathBuf {
 
 #[test]
 fn m09_fallible_builds_and_runs() {
+    let _g = lock_example_target();
     let root = example("fallible");
     eprintln!("fallible build");
     let out = run_emitted(&root).unwrap_or_else(|e| panic!("fallible: {e}"));
@@ -21,6 +30,7 @@ fn m09_fallible_builds_and_runs() {
 
 #[test]
 fn m09_match_emits_match_expression() {
+    let _g = lock_example_target();
     let cir = CirBuilder::build_crate(&example("match")).expect("cir");
     let out = emit_crate(&cir);
     eprintln!("match emit:\n{}", out.lib_rs);
@@ -33,6 +43,7 @@ fn m09_match_emits_match_expression() {
 
 #[test]
 fn m09_async_emits_tokio_main() {
+    let _g = lock_example_target();
     let cir = CirBuilder::build_crate(&example("async_hello")).expect("cir");
     let main_fn = cir
         .modules
@@ -58,6 +69,7 @@ fn m09_async_emits_tokio_main() {
 
 #[test]
 fn m09_ffi_emits_extern_and_unsafe() {
+    let _g = lock_example_target();
     let cir = CirBuilder::build_crate(&example("ffi")).expect("cir");
     let out = emit_crate(&cir);
     eprintln!("ffi emit:\n{}", out.lib_rs);
@@ -71,6 +83,7 @@ fn m09_ffi_emits_extern_and_unsafe() {
 
 #[test]
 fn m09_stdlib_smoke_vec_and_test() {
+    let _g = lock_example_target();
     let cir = CirBuilder::build_crate(&example("stdlib_smoke")).expect("cir");
     let out = emit_crate(&cir);
     eprintln!("stdlib emit:\n{}", out.lib_rs);
@@ -83,6 +96,7 @@ fn m09_stdlib_smoke_vec_and_test() {
 
 #[test]
 fn m09_all_new_examples_build() {
+    let _g = lock_example_target();
     for name in ["match", "async_hello", "ffi", "stdlib_smoke", "fallible"] {
         eprintln!("build {name}");
         match build_emitted(&example(name)) {
@@ -95,6 +109,7 @@ fn m09_all_new_examples_build() {
 
 #[test]
 fn m09_cir_has_extern_item_for_ffi() {
+    let _g = lock_example_target();
     let cir = CirBuilder::build_crate(&example("ffi")).expect("cir");
     let has_extern = cir.modules.iter().any(|m| {
         m.items

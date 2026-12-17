@@ -1,0 +1,8 @@
+first_warn(text) = {
+    n := find_line(regex("WARN"), text)
+    n
+}
+pub main() = {
+    print(first_warn("ok\nWARN: disk\nfail"))
+    print(first_warn("ok"))
+}

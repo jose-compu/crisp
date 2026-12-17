@@ -1,0 +1,5 @@
+headline: Regex values, vec length, and JSON updates compile again
+benefit1: bind a regex, store it as a constant, and match it
+benefit2: len and push on a vec stay on the vec, including a record field
+benefit3: exit, print, and path helpers take the values you wrote
+tagline: Crisp Programming Language · v1.15.1

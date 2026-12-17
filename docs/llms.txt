@@ -34,7 +34,7 @@ Implication: an agent that authors `.crp` instead of the emitted Rust spends ~1.
 - Need self-hosting (Rust-hosted bootstrap only; self-host → v2.0.0)
 - Treat the draft spec as fully implemented — see [limitations](https://crisp-lang.org/limitations.html)
 
-v1.15.1: bitwise ops and fixed-width ints (`u8`..`u128`, `i8`..`i128`, `&&&`/`<<`/`>>`, wrapping `+%`); char literals and `std.char`; `std.regex` with hoisted literals (E0102); `std.json` read/update (`parse_json`, `get`, `set`, `push`, …); `walk` / path helpers (no symlink follow); `argv`, `exit`, `run` (#186–#191, #189, #190, #169); E0100–E0102.
+v1.15.0: bitwise ops and fixed-width ints (`u8`..`u128`, `i8`..`i128`, `&&&`/`<<`/`>>`, wrapping `+%`); char literals and `std.char`; `std.regex` with hoisted literals (E0102); `std.json` read/update (`parse_json`, `get`, `set`, `push`, …); `walk` / path helpers (no symlink follow); `argv`, `exit`, `run` (#186–#191, #189, #190, #169); E0100–E0102.
 v1.15.1 patch: regex/vec/json/exit/print emit fixes; MSRV 1.88.
 v1.14.0: prelude `std.string` / `std.vec` helpers (`contains`, `find`, `sort`, `dedup`, `windows`, …), `x in xs`, byte `str` slices, minimal `some`/`none` for `?int` (#183 / #193); E0097–E0099.
 v1.13.0: module-level constants (#185); `{{` / `}}` literal braces and raw `r"…"` strings (#181). `r"…"` no longer interpolates — use `"…"` or `++` if you relied on old behavior.

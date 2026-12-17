@@ -649,6 +649,7 @@ impl Resolver {
         Ok(())
     }
 
+    #[allow(clippy::only_used_in_recursion)]
     fn bind_pat(
         &self,
         scope: &mut HashMap<String, SymbolKey>,

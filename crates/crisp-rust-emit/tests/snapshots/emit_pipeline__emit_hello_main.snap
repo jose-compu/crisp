@@ -39,5 +39,5 @@ fn greet<S0: Named>(who: &S0) -> String {
 }
 pub fn main() {
     let world = Guest::with(None);
-    println!("{:?}", id(greet(&world)));
+    println!("{}", id(greet(&world)));
 }

@@ -293,15 +293,22 @@ fn emit_block(out: &mut String, block: &Block, indent: usize, ctx: &HarnessCtx<'
             Stmt::Expr(e) => {
                 let _ = writeln!(out, "{pad}{};", emit_expr(ctx, e));
             }
-            Stmt::Bind { pat, value, .. } => {
+            Stmt::Bind {
+                pat,
+                value,
+                mutable,
+                ..
+            } => {
                 let name = pat_name(pat);
                 let rhs = emit_expr(ctx, value);
-                let mut_kw =
-                    if matches!(&value.kind, ExprKind::Array(_)) || index_mut.contains(&name) {
-                        "mut "
-                    } else {
-                        ""
-                    };
+                let mut_kw = if *mutable
+                    || matches!(&value.kind, ExprKind::Array(_))
+                    || index_mut.contains(&name)
+                {
+                    "mut "
+                } else {
+                    ""
+                };
                 let _ = writeln!(out, "{pad}let {mut_kw}{name} = {rhs};");
             }
             Stmt::Assign { target, value } => {
@@ -497,7 +504,9 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
             emit_expr(ctx, &args[0]),
             emit_expr(ctx, &args[1])
         ),
-        "Vec::len" if !args.is_empty() => format!("{}.len() as i64", emit_expr(ctx, &args[0])),
+        "Vec::len" if !args.is_empty() => {
+            format!("({}.len() as i64)", emit_expr(ctx, &args[0]))
+        }
         "__crisp_chars" if !args.is_empty() => format!(
             "{}.chars().collect::<Vec<char>>()",
             emit_expr(ctx, &args[0])
@@ -527,7 +536,7 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
             emit_expr(ctx, &args[1])
         ),
         "__crisp_regex_find_line" if args.len() >= 2 => format!(
-            "{{ let re = {}; let text = {}; for (i, line) in text.lines().enumerate() {{ if re.is_match(line) {{ return (i as i64) + 1; }} }} 0 }}",
+            "{{ let re = {}; let text = {}.to_string(); let mut found: i64 = 0; for (i, line) in text.lines().enumerate() {{ if re.is_match(line) {{ found = (i as i64) + 1; break; }} }} found }}",
             emit_expr(ctx, &args[0]),
             emit_expr(ctx, &args[1])
         ),
@@ -566,7 +575,7 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             let mut s = String::from("\"");
             for p in &parts.0 {
                 if let crisp_ast::expr::StringPart::Lit(l) = p {
-                    s.push_str(&l.replace('"', "\\\""));
+                    s.push_str(&crate::emit::escape_str(l));
                 }
             }
             s.push('"');

@@ -1,0 +1,4 @@
+[package]
+name = "vec_field_len"
+version = "0.0.0"
+edition = "2026"

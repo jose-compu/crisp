@@ -422,7 +422,13 @@ impl<'a> Collector<'a> {
                     && matches!(id.name.as_str(), "sort" | "dedup" | "push")
                     && let Some(ExprKind::Ident(local)) = args.first().map(|e| &e.kind)
                 {
-                    self.record_use(&local.name, Usage::Mutate, local.span);
+                    let json_receiver = args
+                        .first()
+                        .and_then(|a| self.typed.expr_tys.get(&a.span))
+                        .is_some_and(crisp_typeck::is_json_ty);
+                    if !json_receiver {
+                        self.record_use(&local.name, Usage::Mutate, local.span);
+                    }
                 }
                 if let Some(callee) = resolve_callee_key(self.module, func, self.fn_defs) {
                     let modes = self.callee_modes.get(&callee).cloned().unwrap_or_default();

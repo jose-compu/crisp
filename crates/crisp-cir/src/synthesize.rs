@@ -198,7 +198,7 @@ pub fn lower_enum(td: &TypeDef) -> Option<CirEnum> {
 
 fn type_refs_self(ty: &CirTy, self_name: &str) -> bool {
     match ty {
-        CirTy::Named { name, args } if name == self_name => true,
+        CirTy::Named { name, args: _ } if name == self_name => true,
         CirTy::Named { args, .. } => args.iter().any(|a| type_refs_self(a, self_name)),
         CirTy::Tuple(ts) => ts.iter().any(|t| type_refs_self(t, self_name)),
         CirTy::Option(inner) | CirTy::Boxed(inner) | CirTy::Ref { inner, .. } => {

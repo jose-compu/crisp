@@ -1,0 +1,16 @@
+re_tail(rx) = is_match(rx, "ab")
+
+FOO_RE = regex("^w")
+pub has_w(s) = is_match(FOO_RE, s)
+
+pub main() = {
+    t := "ab"
+    print(is_match(regex("a+"), t))
+    if is_match(regex("^a"), t) { print(1) }
+    m := is_match(regex("b"), t)
+    print(m)
+    r := regex("^ab+$")
+    print(is_match(r, "abb"))
+    print(re_tail(regex("a")))
+    print(has_w("wind"))
+}

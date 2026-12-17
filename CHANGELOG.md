@@ -9,6 +9,22 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.15.1] — 2026-12-17
+
+### Fixed
+
+- Regex literals: hoist statics compile with `is_match`, bindings, module constants, and `find_line` (no erroneous `*` precedence or move out of `LazyLock`).
+- `len`, `push`, and `get` default to `std.vec`; `std.json` only when the receiver is typed as `json` (including `len(opts.rules)` on a `vec` record field).
+- JSON `push`, `len`, and `set` in function bodies emit owned `Value` updates; `exit` and `Vec::push` pass `int` and element values by value.
+- `find_line` returns the 1-based line index as an expression instead of `return`ing from the enclosing function.
+- `normalize_slashes` returns an owned string comparable with `==`.
+- `print` of `str` (and other `Show` types) uses `{}` instead of `{:?}`.
+- `contains` on `vec` uses `e == &(value)`; `len(a) < len(b)` parses as comparison in emit (`(len as i64)` parentheses).
+- `for` over `vec<String>` uses `.iter().cloned()` so loop variables are owned strings.
+- Test harness: `mut:=` bindings and string literal backslash escaping match production emit.
+- `main() = die()` when `die()` is `!` no longer emits a generic `main<T: Clone>()`.
+- MSRV corrected to **1.88** (edition 2024 let-chains); removed if-let guard incompatible with a false 1.85 floor.
+
 ## [1.15.0] — 2026-12-14
 
 ### Added

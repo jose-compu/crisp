@@ -575,25 +575,12 @@ fn callee_module_of(fn_modules: &BTreeMap<String, String>, current: &str, name: 
         .unwrap_or_else(|| current.to_string())
 }
 
-fn is_vec_like_ty(ty: &crisp_typeck::Ty) -> bool {
-    matches!(
-        ty,
-        crisp_typeck::Ty::Named { name, args }
-            if (name == "vec" || name == "Vec") && !args.is_empty()
-    ) || matches!(ty, crisp_typeck::Ty::Array { .. })
-}
-
 fn is_json_cir_ty(ty: &CirTy) -> bool {
     matches!(
         ty,
         CirTy::Named { name, args }
             if args.is_empty() && (name == "json" || name == "serde_json::Value")
     )
-}
-
-fn is_vec_cir_ty(ty: &CirTy) -> bool {
-    matches!(ty, CirTy::Named { name, args } if (name == "vec" || name == "Vec") && !args.is_empty())
-        || matches!(ty, CirTy::Array { .. })
 }
 
 /// `len` / `push` / `get` exist on both `std.vec` and `std.json`; pick from call-site types.
@@ -609,24 +596,23 @@ fn resolve_std_prelude_module(
                 return default;
             };
             let Some(ty) = typed.expr_tys.get(&arg.span) else {
-                return default;
+                // Ambiguous `len` / `push`: default vec (json only when typed as json).
+                return "std.vec".into();
             };
             if crisp_typeck::is_json_ty(ty) {
                 "std.json".into()
-            } else if is_vec_like_ty(ty) {
-                "std.vec".into()
             } else {
-                default
+                "std.vec".into()
             }
         }
         "get" if args.len() == 2 => {
             let Some(ty) = typed.expr_tys.get(&args[0].span) else {
-                return default;
+                return "std.vec".into();
             };
             if crisp_typeck::is_json_ty(ty) {
                 "std.json".into()
             } else {
-                default
+                "std.vec".into()
             }
         }
         _ => default,
@@ -637,24 +623,22 @@ fn resolve_std_prelude_module_cir(name: &str, args: &[CirCallArg], default: Stri
     match name {
         "len" | "push" => {
             let Some(ty) = args.first().and_then(|a| cir_expr_value_ty(&a.expr)) else {
-                return default;
+                return "std.vec".into();
             };
             if is_json_cir_ty(&ty) {
                 "std.json".into()
-            } else if is_vec_cir_ty(&ty) {
-                "std.vec".into()
             } else {
-                default
+                "std.vec".into()
             }
         }
         "get" if args.len() >= 2 => {
             let Some(ty) = cir_expr_value_ty(&args[0].expr) else {
-                return default;
+                return "std.vec".into();
             };
             if is_json_cir_ty(&ty) {
                 "std.json".into()
             } else {
-                default
+                "std.vec".into()
             }
         }
         _ => default,
@@ -844,9 +828,49 @@ fn lower_pat(pat: &Pat) -> CirPat {
 }
 
 fn print_arg_is_debug(expr: &CirExpr) -> bool {
-    !matches!(
+    if matches!(
         expr,
         CirExpr::Str { .. } | CirExpr::Int { .. } | CirExpr::Float { .. } | CirExpr::Format { .. }
+    ) {
+        return false;
+    }
+    if cir_expr_prints_with_display(expr) {
+        return false;
+    }
+    true
+}
+
+fn cir_expr_prints_with_display(expr: &CirExpr) -> bool {
+    let ty = match expr {
+        CirExpr::Ident { ty, .. }
+        | CirExpr::BinOp { ty, .. }
+        | CirExpr::Call { ty, .. }
+        | CirExpr::Unary { ty, .. }
+        | CirExpr::Cast { ty, .. }
+        | CirExpr::Field { ty, .. }
+        | CirExpr::MethodCall { ty, .. }
+        | CirExpr::AssocCall { ty, .. } => ty,
+        CirExpr::Borrow { expr, .. } | CirExpr::Clone { expr, .. } => {
+            return cir_expr_prints_with_display(expr);
+        }
+        _ => return false,
+    };
+    matches!(
+        ty,
+        CirTy::Str
+            | CirTy::Int
+            | CirTy::UInt
+            | CirTy::Float
+            | CirTy::Bool
+            | CirTy::Char
+            | CirTy::Unit
+    ) || matches!(
+        ty,
+        CirTy::Named { name, args } if args.is_empty()
+            && matches!(
+                name.as_str(),
+                "str" | "int" | "uint" | "float" | "bool" | "char"
+            )
     )
 }
 
@@ -1327,7 +1351,11 @@ fn lower_expr_raw(
             }
             E::Ident {
                 name: id.name.clone(),
-                ty: locals.get(&id.name).cloned().unwrap_or(CirTy::Error),
+                ty: locals
+                    .get(&id.name)
+                    .cloned()
+                    .or_else(|| typed.expr_tys.get(&expr.span).map(CirTy::from_ty))
+                    .unwrap_or(CirTy::Error),
                 span: expr.span,
             }
         }
@@ -1435,10 +1463,15 @@ fn lower_expr_raw(
                     span: expr.span,
                 };
             }
+            let field_ty = typed
+                .expr_tys
+                .get(&expr.span)
+                .map(CirTy::from_ty)
+                .unwrap_or(CirTy::Error);
             let lowered = E::Field {
                 base: Box::new(lowered_base),
                 field: field.name.clone(),
-                ty: CirTy::Error,
+                ty: field_ty,
                 span: expr.span,
             };
             // Borrowed params (`&T`) cannot move fields out; clone (issue #12).
@@ -1695,20 +1728,15 @@ fn lower_expr_raw(
                 if id.name == "regex"
                     && let Some(static_id) = typed.regex_call_ids.get(&expr.span)
                 {
-                    return E::Unary {
-                        op: CirUnaryOp::Deref,
+                    return E::Clone {
                         expr: Box::new(E::Ident {
                             name: static_id.clone(),
                             ty: CirTy::Named {
-                                name: "std::sync::LazyLock<regex::Regex>".into(),
+                                name: "Regex".into(),
                                 args: vec![],
                             },
                             span: expr.span,
                         }),
-                        ty: CirTy::Named {
-                            name: "Regex".into(),
-                            args: vec![],
-                        },
                         span: expr.span,
                     };
                 }
@@ -1812,9 +1840,20 @@ fn lower_expr_raw(
                             fn_modules,
                             ctx,
                         );
-                        let mode = if matches!(id.name.as_str(), "sort" | "dedup") && i == 0 {
+                        let mode = if matches!(id.name.as_str(), "exit")
+                            || (matches!(
+                                id.name.as_str(),
+                                "is_match" | "replace_all" | "find_line"
+                            ) && i == 0)
+                        {
+                            OwnershipMode::Owned
+                        } else if matches!(id.name.as_str(), "sort" | "dedup" | "push")
+                            && i == 0
+                            && preview_callee_module == "std.vec"
+                        {
                             OwnershipMode::MutBorrow
-                        } else if callee_param_is_copy_generic(typed, &id.name, i)
+                        } else if (id.name == "push" && i == 1)
+                            || callee_param_is_copy_generic(typed, &id.name, i)
                             || matches!(lowered, E::Lambda { .. })
                             || matches!(cir_expr_value_ty(&lowered), Some(CirTy::Fn { .. }))
                             || rust_extern_param_is_copy(typed, &key, i)
@@ -2568,12 +2607,11 @@ fn vec_elem_cir_ty(
     fn_modules: &BTreeMap<String, String>,
     mono_subst: &BTreeMap<String, Ty>,
 ) -> Option<CirTy> {
-    if let Some(ty) = typed.expr_tys.get(&iter.span) {
-        if let CirTy::Named { name, args } = CirTy::from_ty(&subst_named(ty, mono_subst))
-            && name == "vec"
-        {
-            return args.into_iter().next();
-        }
+    if let Some(ty) = typed.expr_tys.get(&iter.span)
+        && let CirTy::Named { name, args } = CirTy::from_ty(&subst_named(ty, mono_subst))
+        && name == "vec"
+    {
+        return args.into_iter().next();
     }
     match &iter.kind {
         ExprKind::Ident(id) => {
@@ -2599,7 +2637,11 @@ fn infer_expr_ty(
     module: &str,
 ) -> CirTy {
     match &expr.kind {
-        ExprKind::Ident(id) => locals.get(&id.name).cloned().unwrap_or(CirTy::Error),
+        ExprKind::Ident(id) => locals
+            .get(&id.name)
+            .cloned()
+            .or_else(|| typed.expr_tys.get(&expr.span).map(CirTy::from_ty))
+            .unwrap_or(CirTy::Error),
         ExprKind::Str(_) | ExprKind::RawStr(_) => CirTy::Str,
         ExprKind::Int(_) => CirTy::Int,
         ExprKind::Float(_) => CirTy::Float,

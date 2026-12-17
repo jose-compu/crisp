@@ -62,7 +62,7 @@ pub fn try_emit_stdlib_call(
             true
         }
         "__crisp_regex_is_match" if args.len() >= 2 => {
-            emit_expr(out, &args[0].expr, current_module, map);
+            emit_regex_receiver(out, &args[0].expr, current_module, map);
             let _ = write!(out, ".is_match(&(");
             emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
             let _ = write!(out, ").to_string())");
@@ -70,17 +70,17 @@ pub fn try_emit_stdlib_call(
         }
         "__crisp_regex_find_line" if args.len() >= 2 => {
             let _ = write!(out, "({{ let re = ");
-            emit_expr(out, &args[0].expr, current_module, map);
+            emit_regex_receiver(out, &args[0].expr, current_module, map);
             let _ = write!(out, "; let text = ");
             emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
             let _ = write!(
                 out,
-                ".to_string(); for (i, line) in text.lines().enumerate() {{ if re.is_match(line) {{ return (i as i64) + 1; }} }} 0 }})"
+                ".to_string(); let mut found: i64 = 0; for (i, line) in text.lines().enumerate() {{ if re.is_match(line) {{ found = (i as i64) + 1; break; }} }} found }})"
             );
             true
         }
         "__crisp_regex_replace_all" if args.len() >= 3 => {
-            emit_expr(out, &args[0].expr, current_module, map);
+            emit_regex_receiver(out, &args[0].expr, current_module, map);
             let _ = write!(out, ".replace_all(&(");
             emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
             let _ = write!(out, ").to_string(), ");
@@ -111,8 +111,9 @@ pub fn try_emit_stdlib_call(
             );
             emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
             let _ = write!(out, ").to_string(), ");
-            emit_expr(out, &args[2].expr, current_module, map);
-            let _ = write!(out, ".clone()); }} v }})");
+            let _ = write!(out, "serde_json::to_value(");
+            emit_call_arg(out, &args[2].expr, args[2].mode, current_module, map);
+            let _ = write!(out, ").unwrap_or(serde_json::Value::Null)); }} v }})");
             true
         }
         "__crisp_json_push" if args.len() >= 2 => {
@@ -120,15 +121,16 @@ pub fn try_emit_stdlib_call(
             emit_expr(out, &args[0].expr, current_module, map);
             let _ = write!(
                 out,
-                ").clone(); if let Some(a) = v.as_array_mut() {{ a.push(("
+                ").clone(); if let Some(a) = v.as_array_mut() {{ a.push(serde_json::to_value("
             );
-            emit_expr(out, &args[1].expr, current_module, map);
-            let _ = write!(out, ").clone()); }} v }})");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(out, ").unwrap_or(serde_json::Value::Null)); }} v }})");
             true
         }
         "__crisp_json_len" if !args.is_empty() => {
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".as_array().map(|a| a.len() as i64).unwrap_or(0)");
+            let _ = write!(out, ").as_array().map(|a| a.len() as i64).unwrap_or(0)");
             true
         }
         "__crisp_json_to_string" if !args.is_empty() => {
@@ -212,8 +214,9 @@ pub fn try_emit_stdlib_call(
             true
         }
         "__crisp_normalize_slashes" if !args.is_empty() => {
+            let _ = write!(out, "(");
             emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
-            let _ = write!(out, ".to_string().replace('\\\\', \"/\")");
+            let _ = write!(out, ").to_string().replace('\\\\', \"/\")");
             true
         }
         "__crisp_argv" => {
@@ -222,7 +225,7 @@ pub fn try_emit_stdlib_call(
         }
         "__crisp_exit" if !args.is_empty() => {
             let _ = write!(out, "std::process::exit((");
-            emit_expr(out, &args[0].expr, current_module, map);
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
             let _ = write!(out, ") as i32)");
             true
         }
@@ -260,6 +263,40 @@ pub fn try_emit_stdlib_call(
 
 fn emit_strish(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut EmitSourceMap) {
     emit_call_arg(out, expr, OwnershipMode::Borrow, current_module, map);
+}
+
+/// `LazyLock<Regex>` static or owned `Regex` — parenthesize so `.` binds correctly.
+fn emit_regex_receiver(
+    out: &mut String,
+    expr: &CirExpr,
+    current_module: &str,
+    map: &mut EmitSourceMap,
+) {
+    if let CirExpr::Clone { expr: inner, .. } = expr
+        && let Some(name) = regex_static_ident(inner)
+    {
+        let _ = write!(out, "({name}).clone()");
+        return;
+    }
+    if let Some(name) = regex_static_ident(expr) {
+        // `LazyLock<Regex>`: use method call via `Deref` without moving the static.
+        let _ = write!(out, "{name}");
+    } else {
+        emit_expr(out, expr, current_module, map);
+    }
+}
+
+pub(crate) fn regex_static_ident(expr: &CirExpr) -> Option<&str> {
+    match expr {
+        CirExpr::Ident { name, .. } if name.starts_with("__CRISP_RE_") => Some(name.as_str()),
+        CirExpr::Clone { expr, .. } | CirExpr::Borrow { expr, .. } => regex_static_ident(expr),
+        CirExpr::Unary {
+            op: crisp_cir::CirUnaryOp::Deref,
+            expr: inner,
+            ..
+        } => regex_static_ident(inner),
+        _ => None,
+    }
 }
 
 pub fn stdlib_support_snippet(cir: &CirCrate) -> String {

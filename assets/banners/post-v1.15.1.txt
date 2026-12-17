@@ -1,0 +1,9 @@
+Crisp v1.15.1 fixes prelude calls that failed to compile on 1.15.0.
+
+A regex literal can be bound, stored as a module constant, and passed to is_match. find_line returns the matching line and then continues. len and push on a vec, including a field of a record, lower as vec operations. exit takes the int you passed. print of a string prints the characters, not a debug rendering. normalize_slashes returns a string you can compare.
+
+cargo install crisp-lang --locked
+
+Full notes: https://github.com/jose-compu/crisp/releases/tag/v1.15.1
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

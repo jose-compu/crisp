@@ -1,0 +1,4 @@
+[package]
+name = "exit_die"
+version = "0.0.0"
+edition = "2026"

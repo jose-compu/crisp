@@ -217,7 +217,7 @@ jobs:
         run: cargo nextest run --workspace --failure-output=final
 
   msrv:
-    name: MSRV (1.85)
+    name: MSRV (1.88)
     needs: [plan, fmt]
     if: needs.plan.outputs.suite_mode != 'skip'
     runs-on: ubuntu-latest
@@ -225,28 +225,28 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          toolchain: 1.85.0
+          toolchain: 1.88.0
           components: clippy
       - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
         with:
-          key: msrv-1.85.0
+          key: msrv-1.88.0
       - uses: taiki-e/install-action@96c3fd376d9ce1bb2871d57e0f5ce6f0dbb6a410 # v1.15.0
         with:
           tool: cargo-nextest
       - name: MSRV check + clippy
         run: |
           if [[ "${{ needs.plan.outputs.suite_mode }}" == full ]]; then
-            cargo check --workspace --all-targets
-            cargo clippy --workspace --all-targets -- -D warnings
+            cargo +1.88.0 check --workspace --all-targets
+            cargo +1.88.0 clippy --workspace --all-targets -- -D warnings
           else
-            cargo check ${{ needs.plan.outputs.pkg_args }} --all-targets
-            cargo clippy ${{ needs.plan.outputs.pkg_args }} --all-targets -- -D warnings
+            cargo +1.88.0 check ${{ needs.plan.outputs.pkg_args }} --all-targets
+            cargo +1.88.0 clippy ${{ needs.plan.outputs.pkg_args }} --all-targets -- -D warnings
           fi
       - name: MSRV tests (full suite only)
         if: needs.plan.outputs.suite_mode == 'full'
         run: |
-          cargo build --workspace --all-targets
-          cargo nextest run --workspace --failure-output=final
+          cargo +1.88.0 build --workspace --all-targets
+          cargo +1.88.0 nextest run --workspace --failure-output=final
 
   ci-ok:
     name: ci-ok

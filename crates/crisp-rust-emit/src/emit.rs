@@ -1028,7 +1028,11 @@ pub(crate) fn emit_expr(
         }
         CirExpr::Ident { name, span, .. } => {
             map.record(out.len() as u32, *span);
-            let _ = write!(out, "{name}");
+            if name.starts_with("__CRISP_RE_") {
+                let _ = write!(out, "({name})");
+            } else {
+                let _ = write!(out, "{name}");
+            }
         }
         CirExpr::BinOp {
             op,
@@ -1097,13 +1101,21 @@ pub(crate) fn emit_expr(
             ..
         } => {
             map.record(out.len() as u32, *span);
-            let op_s = match op {
-                CirUnaryOp::Neg => "-",
-                CirUnaryOp::Not | CirUnaryOp::BitNot => "!",
-                CirUnaryOp::Deref => "*",
-            };
-            let _ = write!(out, "{op_s}");
-            emit_unary_operand(out, inner, current_module, map);
+            if matches!(op, CirUnaryOp::Deref)
+                && crate::stdlib_emit::regex_static_ident(inner).is_some()
+            {
+                let _ = write!(out, "(");
+                emit_expr(out, inner, current_module, map);
+                let _ = write!(out, ")");
+            } else {
+                let op_s = match op {
+                    CirUnaryOp::Neg => "-",
+                    CirUnaryOp::Not | CirUnaryOp::BitNot => "!",
+                    CirUnaryOp::Deref => "*",
+                };
+                let _ = write!(out, "{op_s}");
+                emit_unary_operand(out, inner, current_module, map);
+            }
         }
         CirExpr::Cast {
             expr: inner,
@@ -1322,8 +1334,12 @@ pub(crate) fn emit_expr(
         }
         CirExpr::Clone { expr, span } => {
             map.record(out.len() as u32, *span);
-            emit_expr(out, expr, current_module, map);
-            let _ = write!(out, ".clone()");
+            if let Some(name) = crate::stdlib_emit::regex_static_ident(expr) {
+                let _ = write!(out, "({name}).clone()");
+            } else {
+                emit_expr(out, expr, current_module, map);
+                let _ = write!(out, ".clone()");
+            }
         }
         CirExpr::Borrow {
             expr,
@@ -1406,7 +1422,7 @@ pub(crate) fn emit_expr(
             if cir_ty_is_copy(elem_ty) {
                 let _ = write!(out, ").iter().copied() ");
             } else {
-                let _ = write!(out, ").iter() ");
+                let _ = write!(out, ").iter().cloned() ");
             }
             emit_expr_block(out, body, current_module, map);
         }
@@ -1939,10 +1955,14 @@ fn emit_str_expr(out: &mut String, expr: &CirExpr, current_module: &str, map: &m
 
 fn cir_expr_value_ty(expr: &CirExpr) -> Option<&CirTy> {
     match expr {
-        CirExpr::Ident { ty, .. } | CirExpr::BinOp { ty, .. } | CirExpr::Call { ty, .. } => {
-            Some(ty)
-        }
-        CirExpr::Borrow { expr: inner, .. } => cir_expr_value_ty(inner),
+        CirExpr::Ident { ty, .. }
+        | CirExpr::BinOp { ty, .. }
+        | CirExpr::Call { ty, .. }
+        | CirExpr::Field { ty, .. }
+        | CirExpr::MethodCall { ty, .. }
+        | CirExpr::AssocCall { ty, .. } => Some(ty),
+        CirExpr::Clone { expr, .. } => cir_expr_value_ty(expr),
+        CirExpr::Borrow { expr, .. } => cir_expr_value_ty(expr),
         _ => None,
     }
 }
@@ -2010,12 +2030,13 @@ fn emit_call_expr(
             "Vec::push" if args.len() >= 2 => {
                 emit_vec_receiver(out, &args[0].expr, current_module, map);
                 let _ = write!(out, ".push(");
-                emit_expr(out, &args[1].expr, current_module, map);
+                emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
                 let _ = write!(out, ")");
             }
             "Vec::len" if !args.is_empty() => {
+                let _ = write!(out, "(");
                 emit_vec_receiver(out, &args[0].expr, current_module, map);
-                let _ = write!(out, ".len() as i64");
+                let _ = write!(out, ".len() as i64)");
             }
             "__crisp_starts_with" if args.len() >= 2 => {
                 emit_str_receiver(out, &args[0].expr, current_module, map);
@@ -2032,9 +2053,9 @@ fn emit_call_expr(
             "__crisp_contains" if args.len() >= 2 => {
                 if cir_call_first_arg_is_vec(args) {
                     emit_vec_receiver(out, &args[0].expr, current_module, map);
-                    let _ = write!(out, ".iter().any(|e| *e == ");
+                    let _ = write!(out, ".iter().any(|e| e == &(");
                     emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
-                    let _ = write!(out, ")");
+                    let _ = write!(out, "))");
                 } else {
                     emit_str_receiver(out, &args[0].expr, current_module, map);
                     let _ = write!(out, ".contains(");
@@ -2836,7 +2857,7 @@ fn vec_elem_rust(ty: &CirTy, current_module: &str, map: &EmitSourceMap) -> Strin
     }
 }
 
-fn escape_str(s: &str) -> String {
+pub(crate) fn escape_str(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 

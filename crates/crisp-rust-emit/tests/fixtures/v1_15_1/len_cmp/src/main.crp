@@ -1,0 +1,4 @@
+shorter(a, b) = len(a) < len(b)
+pub main() = {
+    print(shorter([1], [1, 2]))
+}

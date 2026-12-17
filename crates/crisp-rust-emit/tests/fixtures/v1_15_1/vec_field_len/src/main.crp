@@ -1,0 +1,6 @@
+type Opts = { rules: vec<str> }
+n_rules(opts) = len(opts.rules)
+pub main() = {
+    o := Opts { rules: ["a", "b"] }
+    print(n_rules(o))
+}

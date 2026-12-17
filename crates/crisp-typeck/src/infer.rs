@@ -1412,8 +1412,13 @@ impl TypeChecker {
             }
             self.ctx.apply(&ann)
         } else if let Some(stub_r) = &stub_ret {
+            if matches!(self.ctx.apply(&body_ty), Ty::Never) {
+                unify(&mut self.ctx, stub_r, &Ty::Never)?;
+            }
             unify(&mut self.ctx, &body_ty, stub_r)?;
             self.ctx.apply(&body_ty)
+        } else if matches!(self.ctx.apply(&body_ty), Ty::Never) {
+            Ty::Never
         } else {
             self.ctx.apply(&body_ty)
         };
@@ -1557,7 +1562,11 @@ impl TypeChecker {
             ExprKind::Ident(id) if is_hole_ident(&id.name) => {
                 Err(TypeError::HoleMisplaced { span: id.span })
             }
-            ExprKind::Ident(id) => self.lookup(env, &id.name, id.span),
+            ExprKind::Ident(id) => {
+                let ty = self.lookup(env, &id.name, id.span)?;
+                self.record_expr_ty(expr.span, ty.clone());
+                Ok(ty)
+            }
             ExprKind::Block(b) => self.infer_block(env, b),
             ExprKind::If {
                 cond,
@@ -1733,7 +1742,9 @@ impl TypeChecker {
                     }
                 }
                 let base_ty = self.infer_expr(env, base)?;
-                self.field_type(&base_ty, &field.name, field.span)
+                let ft = self.field_type(&base_ty, &field.name, field.span)?;
+                self.record_expr_ty(expr.span, ft.clone());
+                Ok(ft)
             }
             ExprKind::Unary { op, expr } => match op {
                 UnaryOp::Not => {
@@ -2029,14 +2040,7 @@ impl TypeChecker {
                     self.record_expr_ty(expr.span, ty.clone());
                     Ok(ty)
                 } else if matches!(got, Ty::Var(_)) {
-                    // Forward-ref / stub returns are still free; pin to JSON (#166).
-                    let ty = json_ty();
-                    unify(&mut self.ctx, &got, &ty).map_err(|e| TypeError::UnifyAt {
-                        message: e.to_string(),
-                        span: expr.span,
-                    })?;
-                    self.record_expr_ty(expr.span, ty.clone());
-                    Ok(ty)
+                    Ok(got)
                 } else {
                     Err(TypeError::InvalidJsonValue {
                         found: format_ty(&got),
@@ -2722,12 +2726,17 @@ impl TypeChecker {
                 }
                 Ok(Ty::Int)
             }
-            (from_ty, to_ty) if let Some(t) = cast_integer(from_ty, to_ty) => Ok(t),
-            _ => Err(TypeError::InvalidCast {
-                from: format_ty(&from),
-                to: format_ty(&to),
-                span,
-            }),
+            (from_ty, to_ty) => {
+                if let Some(t) = cast_integer(from_ty, to_ty) {
+                    Ok(t)
+                } else {
+                    Err(TypeError::InvalidCast {
+                        from: format_ty(&from),
+                        to: format_ty(&to),
+                        span,
+                    })
+                }
+            }
         }
     }
 
@@ -3434,7 +3443,9 @@ impl TypeChecker {
             "push" => {
                 arity!(2);
                 let t = self.infer_expr(env, &args[0])?;
-                if is_json_ty(&self.ctx.apply(&t)) {
+                let applied = self.ctx.apply(&t);
+                self.record_expr_ty(args[0].span, applied.clone());
+                if is_json_ty(&applied) {
                     self.inject_rust_deps.insert("serde_json".into());
                     unify(&mut self.ctx, &t, &json_ty()).map_err(|e| TypeError::UnifyAt {
                         message: e.to_string(),
@@ -3442,6 +3453,18 @@ impl TypeChecker {
                     })?;
                     self.check_json_value(env, &args[1])?;
                     return Ok(Some(json_ty()));
+                }
+                if let Ty::Named { name, args: va } = &applied
+                    && (name == "vec" || name == "Vec")
+                    && va.len() == 1
+                {
+                    let elem = &va[0];
+                    let item = self.infer_expr(env, &args[1])?;
+                    unify(&mut self.ctx, &item, elem).map_err(|e| TypeError::UnifyAt {
+                        message: e.to_string(),
+                        span: args[1].span,
+                    })?;
+                    return Ok(Some(Ty::Unit));
                 }
                 Ok(None)
             }
@@ -3460,8 +3483,19 @@ impl TypeChecker {
             "len" => {
                 arity!(1);
                 let t = self.infer_expr(env, &args[0])?;
-                if is_json_ty(&self.ctx.apply(&t)) {
+                let applied = self.ctx.apply(&t);
+                self.record_expr_ty(args[0].span, applied.clone());
+                if is_json_ty(&applied) {
                     self.inject_rust_deps.insert("serde_json".into());
+                    return Ok(Some(Ty::Int));
+                }
+                if let Ty::Named { name, args: va } = &applied
+                    && (name == "vec" || name == "Vec")
+                    && !va.is_empty()
+                {
+                    return Ok(Some(Ty::Int));
+                }
+                if let Ty::Array { .. } = applied {
                     return Ok(Some(Ty::Int));
                 }
                 Ok(None)
@@ -3688,15 +3722,15 @@ impl TypeChecker {
         if let Ty::Named { name, .. } = &int_ty
             && let Some(width) = fixed_int_bits(name)
         {
-            if let Some(amount) = shift_amount(right) {
-                if amount >= width as u64 {
-                    return Err(TypeError::BitShiftOutOfRange {
-                        ty: name.clone(),
-                        amount,
-                        width,
-                        span: right.span,
-                    });
-                }
+            if let Some(amount) = shift_amount(right)
+                && amount >= width as u64
+            {
+                return Err(TypeError::BitShiftOutOfRange {
+                    ty: name.clone(),
+                    amount,
+                    width,
+                    span: right.span,
+                });
             }
         } else if let Some(amount) = shift_amount(right)
             && amount >= 64

@@ -2,7 +2,7 @@
 
 Crisp compiles `.crp` to ordinary Rust and builds native binaries with `rustc`. Prefer authoring `.crp` in agent loops: implicit types, inferred ownership, and ambient errors keep source short and avoid Rust type syntax in user code.
 
-**Version:** public release **v1.15.0** (`cargo install crisp-lang --locked`). Spec: **v0.2.0-draft** (not every spec item is implemented).
+**Version:** public release **v1.15.1** (`cargo install crisp-lang --locked`). Spec: **v0.2.0-draft** (not every spec item is implemented).
 
 ## Read first
 

@@ -92,7 +92,7 @@ fn parse_continue() {
     } else if let Some(Stmt::Expr(e)) = wb.stmts.first() {
         &e.kind
     } else {
-        panic!("expected continue in while body: {:?}", wb);
+        panic!("expected continue in while body: {wb:?}");
     };
     assert!(matches!(c_kind, ExprKind::Continue));
 }
@@ -109,8 +109,7 @@ fn issue_96_while_then_paren_tail_is_not_a_call() {
     });
     assert!(
         w.is_some(),
-        "while must be a statement, not a callee (#96): {:?}",
-        b
+        "while must be a statement, not a callee (#96): {b:?}"
     );
     let tail = b.tail.as_ref().expect("parenthesized tail");
     assert!(

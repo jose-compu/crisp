@@ -74,7 +74,7 @@ Already-published versions are skipped. After each upload the script polls crate
 
 ## Preconditions
 
-1. `[workspace.package] version` matches the release tag (e.g. **1.15.0** for tag `v1.15.0`). Internal `[workspace.dependencies]` entries must include matching `version = "…"` alongside `path` so publish can rewrite to crates.io.
+1. `[workspace.package] version` matches the release tag (e.g. **1.15.1** for tag `v1.15.1`). Internal `[workspace.dependencies]` entries must include matching `version = "…"` alongside `path` so publish can rewrite to crates.io.
 2. `cargo fmt` / `clippy -D warnings` / `cargo test --workspace` green.
 3. Each package has `description`, `license`, `repository` (inherited from workspace).
 4. Name availability: `crisp` / `crpc` / `crisp-cli` are **taken**; publish CLI as **`crisp-lang`** (bins `crisp` / `reveal`). Library `crisp-*` names checked available (2026-08-14). See [#68](https://github.com/jose-compu/crisp/issues/68).

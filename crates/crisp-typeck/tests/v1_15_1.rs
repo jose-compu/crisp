@@ -58,9 +58,6 @@ fn vec_field_len_typechecks() {
 #[test]
 fn untyped_id_still_generalizes_like_before() {
     let tmp = tempfile::tempdir().unwrap();
-    write_crate(
-        tmp.path(),
-        "id(x) = x\npub main() = { print(id(1)) }",
-    );
+    write_crate(tmp.path(), "id(x) = x\npub main() = { print(id(1)) }");
     TypeChecker::check_crate(tmp.path()).expect("id still generalizes");
 }

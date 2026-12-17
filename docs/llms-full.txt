@@ -1,4 +1,4 @@
-# Crisp full reference for LLMs (v1.15.0)
+# Crisp full reference for LLMs (v1.15.1)
 
 > Short summary: https://crisp-lang.org/llms.txt · Agents page: https://crisp-lang.org/agents.html · Repo AGENTS.md: https://github.com/jose-compu/crisp/blob/main/AGENTS.md
 
@@ -9,7 +9,7 @@ Crisp is for engineers and coding agents who want systems code without Rust cere
 ## Agent workflow
 
 1. Read this file or the shorter [llms.txt](https://crisp-lang.org/llms.txt).
-2. `cargo install crisp-lang --locked` (Rust 1.85+).
+2. `cargo install crisp-lang --locked` (Rust 1.88+).
 3. Copy patterns from `examples/` in the repo; run `crisp check` then `crisp run`.
 4. Use `reveal` for inferred types, ownership, and emitted Rust.
 5. Read [limitations](https://crisp-lang.org/limitations.html) before spec-only features (`dyn Trait` is E0091).
@@ -33,7 +33,7 @@ Crisp is for engineers and coding agents who want systems code without Rust cere
 
 Types in user source use Crisp names: `int`, `float`, `str`, `bool`, `char`, `vec<T>`, `json`, fixed-width ints, `?T`, not Rust `i64` / `String` in everyday code.
 
-## Prelude and std (compiler-injected, v1.15.0)
+## Prelude and std (compiler-injected, v1.15.1)
 
 **Types:** `int`, `uint`, `float`, `bool`, `char`, `str`, `json`, `Never`, `vec`, `map`, `set`, `u8`..`u128`, `i8`..`i128`, `Option`, `Result`.
 
@@ -86,7 +86,8 @@ Implication: an agent that authors `.crp` instead of the emitted Rust spends ~1.
 - Need self-hosting (Rust-hosted bootstrap only; self-host → v2.0.0)
 - Treat the draft spec as fully implemented — see [limitations](https://crisp-lang.org/limitations.html)
 
-v1.15.0: bitwise ops and fixed-width ints (`u8`..`u128`, `i8`..`i128`, `&&&`/`<<`/`>>`, wrapping `+%`); char literals and `std.char`; `std.regex` with hoisted literals (E0102); `std.json` read/update (`parse_json`, `get`, `set`, `push`, …); `walk` / path helpers (no symlink follow); `argv`, `exit`, `run` (#186–#191, #189, #190, #169); E0100–E0102.
+v1.15.1: bitwise ops and fixed-width ints (`u8`..`u128`, `i8`..`i128`, `&&&`/`<<`/`>>`, wrapping `+%`); char literals and `std.char`; `std.regex` with hoisted literals (E0102); `std.json` read/update (`parse_json`, `get`, `set`, `push`, …); `walk` / path helpers (no symlink follow); `argv`, `exit`, `run` (#186–#191, #189, #190, #169); E0100–E0102.
+v1.15.1 patch: regex/vec/json/exit/print emit fixes; MSRV 1.88.
 v1.14.0: prelude `std.string` / `std.vec` helpers (`contains`, `find`, `sort`, `dedup`, `windows`, …), `x in xs`, byte `str` slices, minimal `some`/`none` for `?int` (#183 / #193); E0097–E0099.
 v1.13.0: module-level constants (#185); `{{` / `}}` literal braces and raw `r"…"` strings (#181). `r"…"` no longer interpolates — use `"…"` or `++` if you relied on old behavior.
 v1.12.0: optional `cargo_name` in `crisp.toml` (#177); faster GitHub CI — `rust-cache`, `cargo nextest`, single `ci-ok` required gate.
@@ -122,7 +123,7 @@ crisp --version
 crisp run .
 ```
 
-Requires Rust 1.85+ (`rustup`). Optional LSP: `cargo install crisp-lsp --locked`.
+Requires Rust 1.88+ (`rustup`). Optional LSP: `cargo install crisp-lsp --locked`.
 
 ## Hello world
 

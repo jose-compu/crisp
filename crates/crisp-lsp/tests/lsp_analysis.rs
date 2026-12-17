@@ -1,5 +1,7 @@
 //! LSP analysis integration tests (spec §16.3).
 
+#![allow(clippy::uninlined_format_args)]
+
 use crisp_lsp::CrispAnalysis;
 use std::path::{Path, PathBuf};
 
@@ -133,7 +135,9 @@ fn kitchen_sink_hints_and_lenses() {
     let a = CrispAnalysis::analyze(&root).expect("analyze");
     let hints = a.inlay_hints(&file).unwrap();
     let lenses = a.code_lenses(&file).unwrap();
-    eprintln!("kitchen_sink hints={} lenses={}", hints.len(), lenses.len());
+    let hint_n = hints.len();
+    let lens_n = lenses.len();
+    eprintln!("kitchen_sink hints={hint_n} lenses={lens_n}");
     assert!(lenses.iter().any(|l| l.title == "Show emitted Rust"));
 }
 

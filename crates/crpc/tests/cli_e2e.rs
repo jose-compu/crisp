@@ -1,5 +1,7 @@
 //! CLI end-to-end tests for `crisp` and `reveal` binaries.
 
+#![allow(clippy::uninlined_format_args)]
+
 use std::path::PathBuf;
 use std::process::Command;
 

@@ -1,7 +1,7 @@
 //! v1.15.1 patch: regex, vec/json dispatch, exit, harness (lacan-scan downstream).
 
 use crisp_rust_emit::emit_to_target;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn patch_fixture(name: &str) -> PathBuf {
@@ -11,7 +11,7 @@ fn patch_fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-fn rustc_builds(root: &PathBuf) -> String {
+fn rustc_builds(root: &Path) -> String {
     let out = emit_to_target(root).expect("emit");
     let rust_dir = out.out_dir;
     let status = Command::new("cargo")

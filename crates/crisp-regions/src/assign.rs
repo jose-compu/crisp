@@ -102,18 +102,11 @@ fn assign_function_lifetimes(
                     let _ = name;
                 }
             }
-        } else if ret_is_ref && ref_param_count == 1 {
-            // Rust elision — no explicit lifetime emitted
-            if let Some(ts) = typed {
-                for _ in ts.params.iter() {
-                    param_lifetimes.push(None);
-                }
-            }
-        } else {
-            if let Some(ts) = typed {
-                for _ in ts.params.iter() {
-                    param_lifetimes.push(None);
-                }
+        } else if let Some(ts) = typed {
+            // Rust elision or other return: pad params with None lifetimes
+            let _ = ret_is_ref && ref_param_count == 1;
+            for _ in ts.params.iter() {
+                param_lifetimes.push(None);
             }
         }
     } else {

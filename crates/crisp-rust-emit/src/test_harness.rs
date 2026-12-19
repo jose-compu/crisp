@@ -505,7 +505,7 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
             emit_expr(ctx, &args[1])
         ),
         "Vec::len" if !args.is_empty() => {
-            format!("({}.len() as i64)", emit_expr(ctx, &args[0]))
+            format!("{}.len() as i64", emit_expr(ctx, &args[0]))
         }
         "__crisp_chars" if !args.is_empty() => format!(
             "{}.chars().collect::<Vec<char>>()",
@@ -546,6 +546,18 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
             emit_expr(ctx, &args[1]),
             emit_expr(ctx, &args[2])
         ),
+        "std::fs::read_to_string"
+        | "std::fs::write"
+        | "std::fs::create_dir_all"
+        | "std::env::var"
+        | "std::env::current_dir" => {
+            let arg_strs: Vec<_> = args.iter().map(|a| emit_expr(ctx, a)).collect();
+            format!(
+                "{}({}).map_err(|e| CrispError::Thrown(e.to_string())).expect(\"crisp\")",
+                path,
+                arg_strs.join(", ")
+            )
+        }
         _ => return None,
     })
 }
@@ -831,23 +843,31 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             )
         }
         ExprKind::Slice { base, lo, hi } => {
+            let lo_s = lo
+                .as_ref()
+                .map(|e| emit_expr(ctx, e))
+                .unwrap_or_else(|| "0".into());
+            let hi_s = hi
+                .as_ref()
+                .map(|e| emit_expr(ctx, e))
+                .unwrap_or_else(|| "__n".into());
             if ctx
                 .expr_tys
                 .and_then(|m| m.get(&expr.span))
                 .is_some_and(|t| matches!(t, Ty::Str | Ty::StrSlice))
             {
                 format!(
-                    "({{ let __s = {}; let __lo = {}; let __hi = {}; let __len = __s.len() as i64; if __lo < 0 || __hi < 0 || __lo > __hi || __hi > __len || !__s.is_char_boundary(__lo as usize) || !__s.is_char_boundary(__hi as usize) {{ panic!(\"str slice bounds\"); }} __s[__lo as usize..__hi as usize].to_string() }})",
+                    "__crisp_char_slice(&{}, {}, {})",
                     emit_expr(ctx, base),
-                    emit_expr(ctx, lo),
-                    emit_expr(ctx, hi)
+                    lo_s,
+                    hi_s.replace("__n", "__len")
                 )
             } else {
                 format!(
-                    "{}[({}) as usize..({}) as usize].to_vec()",
+                    "({{ let __v = {}; let __n = __v.len(); let __lo = {} as usize; let __hi = {} as usize; __v[__lo..__hi].to_vec() }})",
                     emit_expr(ctx, base),
-                    emit_expr(ctx, lo),
-                    emit_expr(ctx, hi)
+                    lo_s,
+                    hi_s
                 )
             }
         }
@@ -1023,7 +1043,8 @@ pub fn run_tests(crate_root: &Path) -> Result<TestRunReport, TestHarnessError> {
             .collect::<Vec<_>>()
             .join("");
         let manifest = read_manifest(crate_root).context("read crisp.toml")?;
-        let deps = resolve_dependencies(&manifest);
+        let mut deps = resolve_dependencies(&manifest);
+        crate::pipeline::merge_cir_deps(&mut deps, &cir);
         let emitted = emit_crate(&cir);
         write_cargo_project_unlocked(
             crate_root,

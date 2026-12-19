@@ -261,8 +261,38 @@ pub fn std_functions() -> &'static [StdFn] {
         },
         StdFn {
             module: "std.regex",
+            name: "match_line",
+            rust_path: "__crisp_regex_match_line",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "find",
+            rust_path: "__crisp_regex_find",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "captures",
+            rust_path: "__crisp_regex_captures",
+        },
+        StdFn {
+            module: "std.regex",
+            name: "capture_name",
+            rust_path: "__crisp_regex_capture_name",
+        },
+        StdFn {
+            module: "std.regex",
             name: "replace_all",
             rust_path: "__crisp_regex_replace_all",
+        },
+        StdFn {
+            module: "std.string",
+            name: "char_len",
+            rust_path: "__crisp_char_len",
+        },
+        StdFn {
+            module: "std.string",
+            name: "byte_len",
+            rust_path: "__crisp_byte_len",
         },
         StdFn {
             module: "std.json",
@@ -305,14 +335,94 @@ pub fn std_functions() -> &'static [StdFn] {
             rust_path: "__crisp_json_escape",
         },
         StdFn {
+            module: "std.json",
+            name: "keys",
+            rust_path: "__crisp_json_keys",
+        },
+        StdFn {
+            module: "std.json",
+            name: "values",
+            rust_path: "__crisp_json_values",
+        },
+        StdFn {
+            module: "std.json",
+            name: "get_index",
+            rust_path: "__crisp_json_get_index",
+        },
+        StdFn {
+            module: "std.json",
+            name: "as_str",
+            rust_path: "__crisp_json_as_str",
+        },
+        StdFn {
+            module: "std.json",
+            name: "as_int",
+            rust_path: "__crisp_json_as_int",
+        },
+        StdFn {
+            module: "std.json",
+            name: "as_bool",
+            rust_path: "__crisp_json_as_bool",
+        },
+        StdFn {
+            module: "std.json",
+            name: "is_object",
+            rust_path: "__crisp_json_is_object",
+        },
+        StdFn {
+            module: "std.json",
+            name: "is_array",
+            rust_path: "__crisp_json_is_array",
+        },
+        StdFn {
+            module: "std.json",
+            name: "is_string",
+            rust_path: "__crisp_json_is_string",
+        },
+        StdFn {
+            module: "std.json",
+            name: "is_number",
+            rust_path: "__crisp_json_is_number",
+        },
+        StdFn {
+            module: "std.json",
+            name: "is_bool",
+            rust_path: "__crisp_json_is_bool",
+        },
+        StdFn {
+            module: "std.json",
+            name: "is_null",
+            rust_path: "__crisp_json_is_null",
+        },
+        StdFn {
+            module: "std.json",
+            name: "json_object",
+            rust_path: "__crisp_json_object",
+        },
+        StdFn {
+            module: "std.json",
+            name: "json_array",
+            rust_path: "__crisp_json_array",
+        },
+        StdFn {
             module: "std.fs",
             name: "walk",
             rust_path: "__crisp_walk",
         },
         StdFn {
             module: "std.fs",
+            name: "walk_excluding",
+            rust_path: "__crisp_walk_excluding",
+        },
+        StdFn {
+            module: "std.fs",
             name: "metadata",
             rust_path: "__crisp_metadata",
+        },
+        StdFn {
+            module: "std.fs",
+            name: "file_info",
+            rust_path: "__crisp_file_info",
         },
         StdFn {
             module: "std.path",

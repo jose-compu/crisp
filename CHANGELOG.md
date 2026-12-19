@@ -9,6 +9,21 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-19
+
+### Added
+
+- Regex: `find`, `captures`, `capture_name`, `match_line` (whole-text line lookup), plus `Match` spans.
+- `std.json`: `keys`, `values`, `get_index`, `as_str` / `as_int` / `as_bool`, `is_*` predicates, `json_object`, `json_array`.
+- `walk_excluding`, typed `file_info`, `char_len`, `byte_len`, open-ended slices (`xs[lo..]`, `xs[..hi]`).
+
+### Fixed
+
+- Submodule emit imports `crate::CrispError`; `crisp test` merges CIR deps and absorbs fallible prelude like `read_to_string`.
+- Regex `LazyLock` statics emit in the module that uses them; test harness includes `regex` in `Cargo.toml`.
+- Owned args for `len`, `code`, `from_code`, `hex`; field reads clone when the base binding is reused; string escapes emit `\r`/`\n`/`\t`.
+- `new()` pins `vec<json>` when JSON values are pushed; `len` emit drops redundant parentheses.
+
 ## [1.15.1] — 2026-12-17
 
 ### Fixed

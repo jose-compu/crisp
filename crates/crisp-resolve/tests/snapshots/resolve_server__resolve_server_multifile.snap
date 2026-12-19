@@ -591,10 +591,52 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "match_line",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "match_line",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "find",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "captures",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "captures",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "capture_name",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "capture_name",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "replace_all",
                     symbol: SymbolKey {
                         module: "std.regex",
                         name: "replace_all",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "char_len",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "char_len",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "byte_len",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "byte_len",
                     },
                 },
                 ResolvedBinding {
@@ -654,6 +696,104 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "keys",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "keys",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "values",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "values",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get_index",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "get_index",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_str",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_str",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_int",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_int",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_bool",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_bool",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_object",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_object",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_array",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_array",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_string",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_string",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_number",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_number",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_bool",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_bool",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_null",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_null",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_object",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_object",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_array",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_array",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "walk",
                     symbol: SymbolKey {
                         module: "std.fs",
@@ -661,10 +801,24 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "walk_excluding",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "walk_excluding",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "metadata",
                     symbol: SymbolKey {
                         module: "std.fs",
                         name: "metadata",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "file_info",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "file_info",
                     },
                 },
                 ResolvedBinding {
@@ -885,7 +1039,13 @@ ResolvedCrate {
                 "regex",
                 "is_match",
                 "find_line",
+                "match_line",
+                "find",
+                "captures",
+                "capture_name",
                 "replace_all",
+                "char_len",
+                "byte_len",
                 "parse_json",
                 "get",
                 "set",
@@ -894,8 +1054,24 @@ ResolvedCrate {
                 "to_json",
                 "to_json_pretty",
                 "json_escape",
+                "keys",
+                "values",
+                "get_index",
+                "as_str",
+                "as_int",
+                "as_bool",
+                "is_object",
+                "is_array",
+                "is_string",
+                "is_number",
+                "is_bool",
+                "is_null",
+                "json_object",
+                "json_array",
                 "walk",
+                "walk_excluding",
                 "metadata",
+                "file_info",
                 "basename",
                 "extension",
                 "dirname",
@@ -1503,10 +1679,52 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "match_line",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "match_line",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "find",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "captures",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "captures",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "capture_name",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "capture_name",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "replace_all",
                     symbol: SymbolKey {
                         module: "std.regex",
                         name: "replace_all",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "char_len",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "char_len",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "byte_len",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "byte_len",
                     },
                 },
                 ResolvedBinding {
@@ -1566,6 +1784,104 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "keys",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "keys",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "values",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "values",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get_index",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "get_index",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_str",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_str",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_int",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_int",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_bool",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_bool",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_object",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_object",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_array",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_array",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_string",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_string",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_number",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_number",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_bool",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_bool",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_null",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_null",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_object",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_object",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_array",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_array",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "walk",
                     symbol: SymbolKey {
                         module: "std.fs",
@@ -1573,10 +1889,24 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "walk_excluding",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "walk_excluding",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "metadata",
                     symbol: SymbolKey {
                         module: "std.fs",
                         name: "metadata",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "file_info",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "file_info",
                     },
                 },
                 ResolvedBinding {
@@ -1797,7 +2127,13 @@ ResolvedCrate {
                 "regex",
                 "is_match",
                 "find_line",
+                "match_line",
+                "find",
+                "captures",
+                "capture_name",
                 "replace_all",
+                "char_len",
+                "byte_len",
                 "parse_json",
                 "get",
                 "set",
@@ -1806,8 +2142,24 @@ ResolvedCrate {
                 "to_json",
                 "to_json_pretty",
                 "json_escape",
+                "keys",
+                "values",
+                "get_index",
+                "as_str",
+                "as_int",
+                "as_bool",
+                "is_object",
+                "is_array",
+                "is_string",
+                "is_number",
+                "is_bool",
+                "is_null",
+                "json_object",
+                "json_array",
                 "walk",
+                "walk_excluding",
                 "metadata",
+                "file_info",
                 "basename",
                 "extension",
                 "dirname",
@@ -2415,10 +2767,52 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "match_line",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "match_line",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "find",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "captures",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "captures",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "capture_name",
+                    symbol: SymbolKey {
+                        module: "std.regex",
+                        name: "capture_name",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "replace_all",
                     symbol: SymbolKey {
                         module: "std.regex",
                         name: "replace_all",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "char_len",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "char_len",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "byte_len",
+                    symbol: SymbolKey {
+                        module: "std.string",
+                        name: "byte_len",
                     },
                 },
                 ResolvedBinding {
@@ -2478,6 +2872,104 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "keys",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "keys",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "values",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "values",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get_index",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "get_index",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_str",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_str",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_int",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_int",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "as_bool",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "as_bool",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_object",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_object",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_array",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_array",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_string",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_string",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_number",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_number",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_bool",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_bool",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "is_null",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "is_null",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_object",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_object",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "json_array",
+                    symbol: SymbolKey {
+                        module: "std.json",
+                        name: "json_array",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "walk",
                     symbol: SymbolKey {
                         module: "std.fs",
@@ -2485,10 +2977,24 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "walk_excluding",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "walk_excluding",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "metadata",
                     symbol: SymbolKey {
                         module: "std.fs",
                         name: "metadata",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "file_info",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "file_info",
                     },
                 },
                 ResolvedBinding {
@@ -2723,7 +3229,13 @@ ResolvedCrate {
                 "regex",
                 "is_match",
                 "find_line",
+                "match_line",
+                "find",
+                "captures",
+                "capture_name",
                 "replace_all",
+                "char_len",
+                "byte_len",
                 "parse_json",
                 "get",
                 "set",
@@ -2732,8 +3244,24 @@ ResolvedCrate {
                 "to_json",
                 "to_json_pretty",
                 "json_escape",
+                "keys",
+                "values",
+                "get_index",
+                "as_str",
+                "as_int",
+                "as_bool",
+                "is_object",
+                "is_array",
+                "is_string",
+                "is_number",
+                "is_bool",
+                "is_null",
+                "json_object",
+                "json_array",
                 "walk",
+                "walk_excluding",
                 "metadata",
+                "file_info",
                 "basename",
                 "extension",
                 "dirname",
@@ -2758,7 +3286,7 @@ ResolvedCrate {
             ],
         },
     ],
-    symbol_count: 114,
+    symbol_count: 136,
     rust_imports: [],
     warnings: [],
 }

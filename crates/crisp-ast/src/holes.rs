@@ -102,8 +102,12 @@ fn count_in(expr: &Expr, n: &mut usize) {
         }
         ExprKind::Slice { base, lo, hi } => {
             count_in(base, n);
-            count_in(lo, n);
-            count_in(hi, n);
+            if let Some(lo) = lo {
+                count_in(lo, n);
+            }
+            if let Some(hi) = hi {
+                count_in(hi, n);
+            }
         }
         ExprKind::IndexAssign { base, index, value } => {
             count_in(base, n);
@@ -228,8 +232,8 @@ fn replace_holes(expr: &Expr, i: &mut usize) -> Expr {
         },
         ExprKind::Slice { base, lo, hi } => ExprKind::Slice {
             base: Box::new(replace_holes(base, i)),
-            lo: Box::new(replace_holes(lo, i)),
-            hi: Box::new(replace_holes(hi, i)),
+            lo: lo.as_ref().map(|e| Box::new(replace_holes(e, i))),
+            hi: hi.as_ref().map(|e| Box::new(replace_holes(e, i))),
         },
         ExprKind::IndexAssign { base, index, value } => ExprKind::IndexAssign {
             base: Box::new(replace_holes(base, i)),

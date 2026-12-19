@@ -59,11 +59,11 @@ pub enum ExprKind {
         base: Box<Expr>,
         index: Box<Expr>,
     },
-    /// `xs[lo..hi]` on `vec<T>` — copies to a new `vec<T>` (#159).
+    /// `xs[lo..hi]` on `vec<T>` — copies to a new `vec<T>` (#159). `None` = open end (#216).
     Slice {
         base: Box<Expr>,
-        lo: Box<Expr>,
-        hi: Box<Expr>,
+        lo: Option<Box<Expr>>,
+        hi: Option<Box<Expr>>,
     },
     /// `xs[i] = v` (#120).
     IndexAssign {

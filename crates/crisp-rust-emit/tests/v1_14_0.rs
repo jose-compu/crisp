@@ -34,7 +34,10 @@ fn issue_183_strings_emit_shape() {
     eprintln!("strings tests emit:\n{rust}");
     assert!(rust.contains(".contains("), "{rust}");
     assert!(rust.contains(".find("), "{rust}");
-    assert!(rust.contains("is_char_boundary"), "{rust}");
+    assert!(
+        rust.contains("is_char_boundary") || rust.contains("__crisp_char_slice"),
+        "{rust}"
+    );
     run_example_tests("strings", 10);
 }
 

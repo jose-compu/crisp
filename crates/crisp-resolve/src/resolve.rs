@@ -792,8 +792,13 @@ impl Resolver {
             }
             ExprKind::Slice { base, lo, hi } => {
                 self.check_expr(scope, base)?;
-                self.check_expr(scope, lo)?;
-                self.check_expr(scope, hi)
+                if let Some(lo) = lo {
+                    self.check_expr(scope, lo)?;
+                }
+                if let Some(hi) = hi {
+                    self.check_expr(scope, hi)?;
+                }
+                Ok(())
             }
             ExprKind::IndexAssign { base, index, value } => {
                 self.check_expr(scope, base)?;

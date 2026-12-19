@@ -1,0 +1,3 @@
+use util { has_word }
+
+main() = print(has_word("abc"))

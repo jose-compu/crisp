@@ -1,0 +1,12 @@
+type Item = { text: str, n: int }
+
+main() = {
+    all := new()
+    push(all, Item { text: "a", n: 1 })
+    cur := new()
+    for it in all {
+        t := it.text
+        print(t)
+        push(cur, it)
+    }
+}

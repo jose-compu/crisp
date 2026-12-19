@@ -38,7 +38,7 @@ fn v1_15_1_regex_bind_and_match() {
 fn v1_15_1_vec_field_len() {
     let main_rs = rustc_builds(&patch_fixture("vec_field_len"));
     assert!(!main_rs.contains("as_array"));
-    assert!(main_rs.contains(".len() as i64)"));
+    assert!(main_rs.contains(".len() as i64"));
 }
 
 #[test]

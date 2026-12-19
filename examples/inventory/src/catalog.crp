@@ -42,22 +42,22 @@ stock_qty(line: StockLine) = line.qty
 
 pub format_widget() = {
     i := seed_widget()
-    "{item_sku(i)} {item_name(i)} ({item_price(i)}c)"
+    "{i.sku} {i.name} ({i.price_cents}c)"
 }
 
 pub format_gasket() = {
     i := seed_gasket()
-    "{item_sku(i)} {item_name(i)} ({item_price(i)}c)"
+    "{i.sku} {i.name} ({i.price_cents}c)"
 }
 
 pub format_widget_stock() = {
     s := widget_stock()
-    "stock {stock_sku(s)}={stock_qty(s)}"
+    "stock {s.sku}={s.qty}"
 }
 
 pub format_gasket_stock() = {
     s := gasket_stock()
-    "stock {stock_sku(s)}={stock_qty(s)}"
+    "stock {s.sku}={s.qty}"
 }
 
 test "widget seed price" = {

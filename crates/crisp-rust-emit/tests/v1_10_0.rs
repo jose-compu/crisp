@@ -21,7 +21,9 @@ fn issue_159_emit_slice_to_vec() {
         out.lib_rs
     );
     assert!(
-        out.lib_rs.contains("as usize..(") || out.lib_rs.contains("as usize.."),
+        out.lib_rs.contains("as usize..(")
+            || out.lib_rs.contains("as usize..")
+            || out.lib_rs.contains("[__lo..__hi]"),
         "slice range emit:\n{}",
         out.lib_rs
     );

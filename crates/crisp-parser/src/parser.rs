@@ -1297,29 +1297,53 @@ impl Parser {
                 }
                 TokenKind::LBracket => {
                     self.advance();
-                    let lo = self.parse_expr()?;
                     if self.match_token(TokenKind::DotDot) {
-                        let hi = self.parse_expr()?;
+                        let hi = if self.check(TokenKind::RBracket) {
+                            None
+                        } else {
+                            Some(Box::new(self.parse_expr()?))
+                        };
                         self.expect(TokenKind::RBracket)?;
-                        let span = expr.span.merge(hi.span);
+                        let end = Span::new(self.previous_start(), self.previous_end());
+                        let span = expr.span.merge(end);
                         expr = Expr {
                             kind: ExprKind::Slice {
                                 base: Box::new(expr),
-                                lo: Box::new(lo),
-                                hi: Box::new(hi),
+                                lo: None,
+                                hi,
                             },
                             span,
                         };
                     } else {
-                        self.expect(TokenKind::RBracket)?;
-                        let span = expr.span.merge(lo.span);
-                        expr = Expr {
-                            kind: ExprKind::Index {
-                                base: Box::new(expr),
-                                index: Box::new(lo),
-                            },
-                            span,
-                        };
+                        let lo = self.parse_expr()?;
+                        if self.match_token(TokenKind::DotDot) {
+                            let hi = if self.check(TokenKind::RBracket) {
+                                None
+                            } else {
+                                Some(Box::new(self.parse_expr()?))
+                            };
+                            self.expect(TokenKind::RBracket)?;
+                            let end = Span::new(self.previous_start(), self.previous_end());
+                            let span = lo.span.merge(end);
+                            expr = Expr {
+                                kind: ExprKind::Slice {
+                                    base: Box::new(expr),
+                                    lo: Some(Box::new(lo)),
+                                    hi,
+                                },
+                                span,
+                            };
+                        } else {
+                            self.expect(TokenKind::RBracket)?;
+                            let span = expr.span.merge(lo.span);
+                            expr = Expr {
+                                kind: ExprKind::Index {
+                                    base: Box::new(expr),
+                                    index: Box::new(lo),
+                                },
+                                span,
+                            };
+                        }
                     }
                 }
                 TokenKind::Question => {

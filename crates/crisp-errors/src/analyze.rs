@@ -404,8 +404,12 @@ fn walk_expr(
                 out.insert("Thrown");
             }
             walk_expr(module, typed, base, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, typed, lo, fn_defs, callee_sigs, rust_imports, out);
-            walk_expr(module, typed, hi, fn_defs, callee_sigs, rust_imports, out);
+            if let Some(lo) = lo {
+                walk_expr(module, typed, lo, fn_defs, callee_sigs, rust_imports, out);
+            }
+            if let Some(hi) = hi {
+                walk_expr(module, typed, hi, fn_defs, callee_sigs, rust_imports, out);
+            }
         }
         ExprKind::IndexAssign { base, index, value } => {
             walk_expr(module, typed, base, fn_defs, callee_sigs, rust_imports, out);

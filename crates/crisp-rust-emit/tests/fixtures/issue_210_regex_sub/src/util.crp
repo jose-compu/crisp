@@ -1,0 +1,1 @@
+pub has_word(s: str) -> bool = is_match(regex("[a-z]+"), s)

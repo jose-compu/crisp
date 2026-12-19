@@ -1,0 +1,11 @@
+Crisp v1.16.0 is a minor release for module builds and the remaining regex, JSON, walk, and string APIs.
+
+Submodules that use catch or a regex literal now compile. crisp test writes the same crate dependencies as crisp emit and unwraps Result helpers the same way. len, from_code, code, and hex take values, and a for loop can read a struct field and still use the record.
+
+std.regex adds regex_find, captures, capture_name, and match_line. std.json adds keys, values, get_index, typed accessors, and empty object and array builders. walk_excluding prunes named directories. file_info returns typed metadata. walk(root) and metadata(path) keep their current results. Strings gain char_len, byte_len, and open-ended slices.
+
+cargo install crisp-lang --locked
+
+Full notes: https://github.com/jose-compu/crisp/releases/tag/v1.16.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

@@ -269,9 +269,15 @@ impl CirBuilder {
                     _ => {}
                 }
             }
+            let regex_statics = typed
+                .regex_statics_by_module
+                .get(&node.module_path)
+                .cloned()
+                .unwrap_or_default();
             modules.push(CirModule {
                 path: node.module_path.clone(),
                 items,
+                regex_statics,
             });
         }
 
@@ -303,6 +309,7 @@ impl CirBuilder {
                 .collect(),
             inject_rust_deps: typed.inject_rust_deps.clone(),
             regex_statics: typed.regex_statics.clone(),
+            walk_used: typed.walk_used,
             package_version: package_version.to_string(),
         })
     }
@@ -1468,14 +1475,17 @@ fn lower_expr_raw(
                 .get(&expr.span)
                 .map(CirTy::from_ty)
                 .unwrap_or(CirTy::Error);
+            // Borrowed params (`&T`) cannot move fields out; clone (issue #12).
+            // Reused bindings after a field move: clone (#211).
+            let needs_clone =
+                field_access_needs_clone(osig, base) || field_access_needs_clone_local(osig, base);
             let lowered = E::Field {
                 base: Box::new(lowered_base),
                 field: field.name.clone(),
                 ty: field_ty,
                 span: expr.span,
             };
-            // Borrowed params (`&T`) cannot move fields out; clone (issue #12).
-            if field_access_needs_clone(osig, base) {
+            if needs_clone {
                 E::Clone {
                     expr: Box::new(lowered),
                     span: expr.span,
@@ -1841,9 +1851,18 @@ fn lower_expr_raw(
                             ctx,
                         );
                         let mode = if matches!(id.name.as_str(), "exit")
+                            || matches!(
+                                id.name.as_str(),
+                                "len" | "code" | "from_code" | "hex" | "char_len" | "byte_len"
+                            )
                             || (matches!(
                                 id.name.as_str(),
-                                "is_match" | "replace_all" | "find_line"
+                                "is_match"
+                                    | "replace_all"
+                                    | "find_line"
+                                    | "match_line"
+                                    | "find"
+                                    | "captures"
                             ) && i == 0)
                         {
                             OwnershipMode::Owned
@@ -1882,6 +1901,14 @@ fn lower_expr_raw(
                             lowered = E::Borrow {
                                 expr: Box::new(lowered),
                                 mutable: false,
+                                span: arg.span,
+                            };
+                        } else if matches!(mode, OwnershipMode::Owned)
+                            && let E::Ident { name, .. } = &lowered
+                            && osig.auto_clones.iter().any(|ac| ac.binding == *name)
+                        {
+                            lowered = E::Clone {
+                                expr: Box::new(lowered),
                                 span: arg.span,
                             };
                         }
@@ -2372,30 +2399,34 @@ fn lower_expr_raw(
                     fn_modules,
                     ctx,
                 )),
-                lo: Box::new(lower_expr(
-                    lo,
-                    module,
-                    osig,
-                    typed,
-                    ownership,
-                    errors,
-                    locals,
-                    struct_fields,
-                    fn_modules,
-                    ctx,
-                )),
-                hi: Box::new(lower_expr(
-                    hi,
-                    module,
-                    osig,
-                    typed,
-                    ownership,
-                    errors,
-                    locals,
-                    struct_fields,
-                    fn_modules,
-                    ctx,
-                )),
+                lo: lo.as_ref().map(|e| {
+                    Box::new(lower_expr(
+                        e,
+                        module,
+                        osig,
+                        typed,
+                        ownership,
+                        errors,
+                        locals,
+                        struct_fields,
+                        fn_modules,
+                        ctx,
+                    ))
+                }),
+                hi: hi.as_ref().map(|e| {
+                    Box::new(lower_expr(
+                        e,
+                        module,
+                        osig,
+                        typed,
+                        ownership,
+                        errors,
+                        locals,
+                        struct_fields,
+                        fn_modules,
+                        ctx,
+                    ))
+                }),
                 ty,
                 span: expr.span,
             }
@@ -2784,8 +2815,23 @@ fn should_clone_at_bind(
     if let ExprKind::Ident(src) = &value.kind {
         return osig.auto_clones.iter().any(|ac| ac.binding == src.name);
     }
+    if let ExprKind::Field { base, .. } = &value.kind
+        && field_access_needs_clone_local(osig, base)
+    {
+        return true;
+    }
     let _ = binding;
     false
+}
+
+fn field_access_needs_clone_local(osig: &crisp_ownership::OwnershipSignature, base: &Expr) -> bool {
+    if field_access_needs_clone(osig, base) {
+        return true;
+    }
+    let ExprKind::Ident(id) = &base.kind else {
+        return false;
+    };
+    osig.auto_clones.iter().any(|ac| ac.binding == id.name)
 }
 
 fn sig_param_is_copy_generic(sig: &InferredSig, i: usize) -> bool {

@@ -313,7 +313,7 @@ Not committed to dates; tracked for direction only.
 
 **v1.5.0** is the first public release track. Flip visibility when ready ([#58](https://github.com/jose-compu/crisp/issues/58)).
 
-Current compiler: **v1.15.1**. Active milestones:
+Current compiler: **v1.16.0**. Active milestones:
 
 | Milestone | Semver | Focus | Board |
 |-----------|--------|--------|-------|
@@ -334,6 +334,7 @@ Current compiler: **v1.15.1**. Active milestones:
 | **v1.11.2** | patch | Early `return` inside loops; parser control-expression / unary `-` fix (shipped) | label `release:v1.11.2` · [#182](https://github.com/jose-compu/crisp/issues/182) |
 | **v1.11.3** | patch | Faster CI: `rust-cache`, `cargo nextest`, `ci-ok` gate (shipped) | label `release:v1.11.3` |
 | **v1.12.0** | minor | `crisp.toml` optional `cargo_name` for emitted Cargo package name (shipped) | label `release:v1.12.0` · [#177](https://github.com/jose-compu/crisp/issues/177) |
+| **v1.16.0** | minor | Submodule emit/test fixes; regex captures, JSON walk API, walk prune, open slices (shipped) | label `release:v1.16.0` |
 | **v1.15.1** | patch | Prelude emit/typeck fixes (regex, vec/json, exit, print, harness; lacan-scan port) (shipped) | label `release:v1.15.1` |
 | **v1.15.0** | minor | Bitwise, fixed-width ints, char, regex, json, walk/path, process (shipped) | label `release:v1.15.0` · [#186](https://github.com/jose-compu/crisp/issues/186)–[#191](https://github.com/jose-compu/crisp/issues/191), [#189](https://github.com/jose-compu/crisp/issues/189), [#190](https://github.com/jose-compu/crisp/issues/190) |
 | **v1.14.0** | minor | Module-level constants; literal `{{` / `}}` braces and raw strings (shipped) | label `release:v1.14.0` · [#185](https://github.com/jose-compu/crisp/issues/185), [#181](https://github.com/jose-compu/crisp/issues/181) |
@@ -489,4 +490,4 @@ Prefer implicit binders (`id(x: T)`, `type Pair = { left: A, right: B }`). `<>` 
 
 ---
 
-*Last updated: 2026-12-17 — v1.15.1 shipped; lacan-scan Crispification track.*
+*Last updated: 2026-12-19 — v1.16.0 shipped; module and stdlib follow-ups from #209-#216.*

@@ -53,6 +53,7 @@ fn issue_169_vec_len_emit_shape() {
     let out = emit_to_target(&root).expect("emit stdlib_smoke");
     let main_rs = std::fs::read_to_string(out.out_dir.join("src/main.rs")).unwrap();
     assert!(main_rs.contains(".len() as i64"), "{main_rs}");
+    assert!(!main_rs.contains("(.len() as i64)"), "{main_rs}");
     assert!(
         !main_rs.contains("as_array().map(|a| a.len()"),
         "vec len must not lower as json: {main_rs}"

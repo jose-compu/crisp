@@ -159,7 +159,9 @@ pub struct TypedCrate {
     pub literal_consts: BTreeSet<String>,
     pub inject_rust_deps: BTreeSet<String>,
     pub regex_statics: Vec<(String, String)>,
+    pub regex_statics_by_module: BTreeMap<String, Vec<(String, String)>>,
     pub regex_call_ids: HashMap<Span, String>,
+    pub walk_used: bool,
 }
 
 /// Declared `extern rust` function used to type imported crate items (#116).
@@ -248,7 +250,9 @@ pub struct TypeChecker {
     inject_rust_deps: BTreeSet<String>,
     /// `regex("literal")` hoists (`id`, pattern) for `LazyLock` emit (#184).
     regex_statics: Vec<(String, String)>,
+    regex_statics_by_module: BTreeMap<String, Vec<(String, String)>>,
     regex_call_ids: HashMap<Span, String>,
+    walk_used: bool,
 }
 
 impl TypeChecker {
@@ -301,7 +305,9 @@ impl TypeChecker {
             literal_consts: checker.literal_consts,
             inject_rust_deps: checker.inject_rust_deps,
             regex_statics: checker.regex_statics,
+            regex_statics_by_module: checker.regex_statics_by_module,
             regex_call_ids: checker.regex_call_ids,
+            walk_used: checker.walk_used,
         })
     }
 
@@ -338,19 +344,28 @@ impl TypeChecker {
             imported_consts: BTreeSet::new(),
             inject_rust_deps: BTreeSet::new(),
             regex_statics: Vec::new(),
+            regex_statics_by_module: BTreeMap::new(),
             regex_call_ids: HashMap::new(),
+            walk_used: false,
         }
     }
 
     fn note_std_dep(&mut self, name: &str) {
         match name {
-            "regex" | "is_match" | "find_line" | "replace_all" => {
+            "regex" | "is_match" | "find_line" | "match_line" | "regex_find" | "captures"
+            | "capture_name" | "replace_all" => {
                 self.inject_rust_deps.insert("regex".into());
             }
-            "parse_json" | "set" | "to_json" | "to_json_pretty" | "json_escape" | "metadata"
-            | "run" | "run_capped" => {
+            "walk" | "walk_excluding" => {
+                self.walk_used = true;
+            }
+            "parse_json" | "set" | "to_json" | "to_json_pretty" | "json_escape" | "keys"
+            | "values" | "get_index" | "as_str" | "as_int" | "as_bool" | "is_object"
+            | "is_array" | "is_string" | "is_number" | "is_bool" | "is_null" | "json_object"
+            | "json_array" | "metadata" | "run" | "run_capped" => {
                 self.inject_rust_deps.insert("serde_json".into());
             }
+            "file_info" => {}
             _ => {}
         }
     }
@@ -517,6 +532,23 @@ impl TypeChecker {
         ] {
             self.env.insert(name, scheme(ty));
         }
+        self.structs.insert(
+            "Match".into(),
+            BTreeMap::from([
+                ("start".into(), Ty::Int),
+                ("end".into(), Ty::Int),
+                ("text".into(), Ty::Str),
+            ]),
+        );
+        self.structs.insert(
+            "FileInfo".into(),
+            BTreeMap::from([
+                ("size".into(), Ty::Int),
+                ("is_file".into(), Ty::Bool),
+                ("is_dir".into(), Ty::Bool),
+                ("is_symlink".into(), Ty::Bool),
+            ]),
+        );
         let p = self.ctx.fresh();
         let assert_ty = Ty::Fn {
             params: vec![p.clone(), p],
@@ -1924,7 +1956,7 @@ impl TypeChecker {
                 Ok(elem)
             }
             ExprKind::Slice { base, lo, hi } => {
-                let ty = self.infer_slice(env, base, lo, hi, expr.span)?;
+                let ty = self.infer_slice(env, base, lo.as_deref(), hi.as_deref(), expr.span)?;
                 self.record_expr_ty(expr.span, ty.clone());
                 Ok(ty)
             }
@@ -2858,21 +2890,25 @@ impl TypeChecker {
         &mut self,
         env: &mut TypeEnv,
         base: &Expr,
-        lo: &Expr,
-        hi: &Expr,
+        lo: Option<&Expr>,
+        hi: Option<&Expr>,
         span: Span,
     ) -> Result<Ty, TypeError> {
         let bt = self.infer_expr(env, base)?;
-        let lt = self.infer_expr(env, lo)?;
-        let ht = self.infer_expr(env, hi)?;
-        unify(&mut self.ctx, &lt, &Ty::Int).map_err(|e| TypeError::UnifyAt {
-            message: e.to_string(),
-            span: lo.span,
-        })?;
-        unify(&mut self.ctx, &ht, &Ty::Int).map_err(|e| TypeError::UnifyAt {
-            message: e.to_string(),
-            span: hi.span,
-        })?;
+        if let Some(lo) = lo {
+            let lt = self.infer_expr(env, lo)?;
+            unify(&mut self.ctx, &lt, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span: lo.span,
+            })?;
+        }
+        if let Some(hi) = hi {
+            let ht = self.infer_expr(env, hi)?;
+            unify(&mut self.ctx, &ht, &Ty::Int).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span: hi.span,
+            })?;
+        }
         let applied = self.ctx.apply(&bt);
         if matches!(applied, Ty::Str | Ty::StrSlice) {
             unify(&mut self.ctx, &bt, &Ty::Str).map_err(|e| TypeError::UnifyAt {
@@ -3378,7 +3414,12 @@ impl TypeChecker {
                             span: args[0].span,
                         }
                     })?;
-                    let id = format!("__CRISP_RE_{}", self.regex_statics.len());
+                    let mod_statics = self
+                        .regex_statics_by_module
+                        .entry(self.current_module.clone())
+                        .or_default();
+                    let id = format!("__CRISP_RE_{}", mod_statics.len());
+                    mod_statics.push((id.clone(), pat.clone()));
                     self.regex_statics.push((id.clone(), pat));
                     self.regex_call_ids.insert(span, id);
                     Ok(Some(regex_ty()))
@@ -3410,7 +3451,7 @@ impl TypeChecker {
                 self.expect_str_slice_arg(env, &args[2])?;
                 Ok(Some(Ty::Str))
             }
-            "find_line" => {
+            "find_line" | "match_line" => {
                 arity!(2);
                 self.inject_rust_deps.insert("regex".into());
                 let t = self.infer_expr(env, &args[0])?;
@@ -3419,6 +3460,48 @@ impl TypeChecker {
                     span: args[0].span,
                 })?;
                 self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Int))
+            }
+            "regex_find" => {
+                arity!(2);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Option(Box::new(Ty::Named {
+                    name: "Match".into(),
+                    args: vec![],
+                }))))
+            }
+            "captures" => {
+                arity!(2);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(vec_of(Ty::Str)))
+            }
+            "capture_name" => {
+                arity!(3);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                self.expect_str_slice_arg(env, &args[2])?;
+                Ok(Some(Ty::Option(Box::new(Ty::Str))))
+            }
+            "char_len" | "byte_len" => {
+                arity!(1);
+                self.expect_str_slice_arg(env, &args[0])?;
                 Ok(Some(Ty::Int))
             }
             "parse_json" => {
@@ -3460,10 +3543,21 @@ impl TypeChecker {
                 {
                     let elem = &va[0];
                     let item = self.infer_expr(env, &args[1])?;
-                    unify(&mut self.ctx, &item, elem).map_err(|e| TypeError::UnifyAt {
-                        message: e.to_string(),
-                        span: args[1].span,
-                    })?;
+                    let item_ap = self.ctx.apply(&item);
+                    if is_json_ty(&item_ap) {
+                        unify(&mut self.ctx, elem, &json_ty()).map_err(|e| TypeError::UnifyAt {
+                            message: e.to_string(),
+                            span: args[1].span,
+                        })?;
+                        self.inject_rust_deps.insert("serde_json".into());
+                    } else {
+                        unify(&mut self.ctx, &item, elem).map_err(|e| TypeError::UnifyAt {
+                            message: e.to_string(),
+                            span: args[1].span,
+                        })?;
+                    }
+                    let updated = self.ctx.apply(&t);
+                    self.record_expr_ty(args[0].span, updated);
                     return Ok(Some(Ty::Unit));
                 }
                 Ok(None)
@@ -4358,6 +4452,51 @@ fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {
             },
         ),
         (
+            "regex_find",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Named {
+                    name: "Match".into(),
+                    args: vec![],
+                }))),
+            },
+        ),
+        (
+            "match_line",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice],
+                ret: Box::new(Ty::Int),
+            },
+        ),
+        (
+            "captures",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice],
+                ret: Box::new(vec_of(Ty::Str)),
+            },
+        ),
+        (
+            "capture_name",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice, Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Str))),
+            },
+        ),
+        (
+            "char_len",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Int),
+            },
+        ),
+        (
+            "byte_len",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Int),
+            },
+        ),
+        (
             "replace_all",
             Ty::Fn {
                 params: vec![regex_ty(), Ty::StrSlice, Ty::StrSlice],
@@ -4407,10 +4546,125 @@ fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {
             },
         ),
         (
+            "walk_excluding",
+            Ty::Fn {
+                params: vec![Ty::StrSlice, vec_of(Ty::Str)],
+                ret: Box::new(vec_of(Ty::Str)),
+            },
+        ),
+        (
             "metadata",
             Ty::Fn {
                 params: vec![Ty::StrSlice],
                 ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "file_info",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Named {
+                    name: "FileInfo".into(),
+                    args: vec![],
+                }))),
+            },
+        ),
+        (
+            "keys",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(vec_of(Ty::Str)),
+            },
+        ),
+        (
+            "values",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(vec_of(json_ty())),
+            },
+        ),
+        (
+            "get_index",
+            Ty::Fn {
+                params: vec![json_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "as_str",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Option(Box::new(Ty::Str))),
+            },
+        ),
+        (
+            "as_int",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "as_bool",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Option(Box::new(Ty::Bool))),
+            },
+        ),
+        (
+            "is_object",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_array",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_string",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_number",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_bool",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "is_null",
+            Ty::Fn {
+                params: vec![json_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "json_object",
+            Ty::Fn {
+                params: vec![vec_of(Ty::Str), vec_of(json_ty())],
+                ret: Box::new(json_ty()),
+            },
+        ),
+        (
+            "json_array",
+            Ty::Fn {
+                params: vec![vec_of(json_ty())],
+                ret: Box::new(json_ty()),
             },
         ),
         (

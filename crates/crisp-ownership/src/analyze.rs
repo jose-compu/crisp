@@ -199,6 +199,24 @@ fn is_user_record(name: &str) -> bool {
     )
 }
 
+fn for_iter_element_ty(
+    iter: &Expr,
+    typed: &crisp_typeck::TypedCrate,
+    local_types: &BTreeMap<String, Ty>,
+) -> Option<Ty> {
+    let vec_ty = if let Some(ty) = typed.expr_tys.get(&iter.span) {
+        ty.clone()
+    } else if let ExprKind::Ident(id) = &iter.kind {
+        local_types.get(&id.name).cloned()?
+    } else {
+        return None;
+    };
+    match vec_ty {
+        Ty::Named { name, args } if name == "vec" && !args.is_empty() => Some(args[0].clone()),
+        _ => None,
+    }
+}
+
 fn type_for_binding(
     name: &str,
     fn_key: &str,
@@ -271,6 +289,7 @@ struct Collector<'a> {
     usages: BindingUsages,
     use_order: BTreeMap<String, Vec<(Usage, crisp_ast::Span)>>,
     locals: HashSet<String>,
+    local_types: BTreeMap<String, Ty>,
     /// Bare names of this module's constants (#185).
     module_consts: HashSet<String>,
 }
@@ -285,8 +304,12 @@ impl<'a> Collector<'a> {
         typed: &'a crisp_typeck::TypedCrate,
     ) -> Self {
         let mut locals = HashSet::new();
+        let mut local_types = BTreeMap::new();
         for p in &def.params {
             locals.insert(p.name.name.clone());
+            if let Some(ref ty) = p.ty {
+                local_types.insert(p.name.name.clone(), ast_type_to_ty(ty));
+            }
         }
         let prefix = format!("{module}::");
         let module_consts = typed
@@ -305,8 +328,16 @@ impl<'a> Collector<'a> {
             usages: BindingUsages::default(),
             use_order: BTreeMap::new(),
             locals,
+            local_types,
             module_consts,
         }
+    }
+
+    fn binding_ty(&self, name: &str) -> Option<Ty> {
+        self.local_types
+            .get(name)
+            .cloned()
+            .or_else(|| type_for_binding(name, self.fn_key, self.def, self.typed))
     }
 
     fn record_use(&mut self, name: &str, usage: Usage, span: crisp_ast::Span) {
@@ -359,6 +390,9 @@ impl<'a> Collector<'a> {
                 self.walk_expr(value);
                 if let PatKind::Ident(name) = &pat.kind {
                     self.locals.insert(name.name.clone());
+                    if let Some(ty) = self.typed.expr_tys.get(&value.span) {
+                        self.local_types.insert(name.name.clone(), ty.clone());
+                    }
                     if let ExprKind::Ident(src) = &value.kind
                         && self.locals.contains(&src.name)
                     {
@@ -420,14 +454,28 @@ impl<'a> Collector<'a> {
             ExprKind::Call { func, args } => {
                 if let ExprKind::Ident(id) = &func.kind
                     && matches!(id.name.as_str(), "sort" | "dedup" | "push")
-                    && let Some(ExprKind::Ident(local)) = args.first().map(|e| &e.kind)
                 {
                     let json_receiver = args
                         .first()
                         .and_then(|a| self.typed.expr_tys.get(&a.span))
                         .is_some_and(crisp_typeck::is_json_ty);
                     if !json_receiver {
-                        self.record_use(&local.name, Usage::Mutate, local.span);
+                        if let Some(ExprKind::Ident(local)) = args.first().map(|e| &e.kind) {
+                            self.record_use(&local.name, Usage::Mutate, local.span);
+                        } else if let Some(first) = args.first() {
+                            self.walk_expr(first);
+                        }
+                        if id.name == "push" && args.len() >= 2 {
+                            self.apply_mode_to_expr(&args[1], OwnershipMode::Owned);
+                            for arg in args.iter().skip(2) {
+                                self.walk_expr(arg);
+                            }
+                        } else {
+                            for arg in args.iter().skip(1) {
+                                self.walk_expr(arg);
+                            }
+                        }
+                        return;
                     }
                 }
                 if let Some(callee) = resolve_callee_key(self.module, func, self.fn_defs) {
@@ -487,15 +535,28 @@ impl<'a> Collector<'a> {
                     self.walk_expr(arg);
                 }
             }
-            ExprKind::Field { base, .. } => self.walk_expr(base),
+            ExprKind::Field { base, .. } => {
+                if let ExprKind::Ident(id) = &base.kind
+                    && self.locals.contains(&id.name)
+                    && let Some(ft) = self.typed.expr_tys.get(&expr.span)
+                    && !is_copy_ty(ft)
+                {
+                    self.record_use(&id.name, Usage::MoveOut, expr.span);
+                }
+                self.walk_expr(base);
+            }
             ExprKind::Index { base, index } => {
                 self.walk_expr(base);
                 self.walk_expr(index);
             }
             ExprKind::Slice { base, lo, hi } => {
                 self.walk_expr(base);
-                self.walk_expr(lo);
-                self.walk_expr(hi);
+                if let Some(lo) = lo {
+                    self.walk_expr(lo);
+                }
+                if let Some(hi) = hi {
+                    self.walk_expr(hi);
+                }
             }
             ExprKind::IndexAssign { base, index, value } => {
                 if let ExprKind::Ident(id) = &base.kind {
@@ -519,6 +580,9 @@ impl<'a> Collector<'a> {
                 self.walk_expr(value);
                 if let PatKind::Ident(name) = &pat.kind {
                     self.locals.insert(name.name.clone());
+                    if let Some(ty) = self.typed.expr_tys.get(&value.span) {
+                        self.local_types.insert(name.name.clone(), ty.clone());
+                    }
                     if let ExprKind::Ident(src) = &value.kind
                         && self.locals.contains(&src.name)
                     {
@@ -572,9 +636,19 @@ impl<'a> Collector<'a> {
                 self.walk_expr(cond);
                 self.walk_expr(body);
             }
-            ExprKind::For { iter, body, .. } => {
+            ExprKind::For {
+                pat, iter, body, ..
+            } => {
                 self.walk_expr(iter);
+                let saved = self.locals.clone();
+                if let PatKind::Ident(name) = &pat.kind {
+                    self.locals.insert(name.name.clone());
+                    if let Some(ty) = for_iter_element_ty(iter, self.typed, &self.local_types) {
+                        self.local_types.insert(name.name.clone(), ty);
+                    }
+                }
                 self.walk_expr(body);
+                self.locals = saved;
             }
             ExprKind::Loop(body) => self.walk_expr(body),
             ExprKind::Break(Some(v)) => self.walk_expr(v),
@@ -620,13 +694,17 @@ impl<'a> Collector<'a> {
     fn detect_auto_clones(&self) -> Vec<AutoClone> {
         let mut out = Vec::new();
         for (name, events) in &self.use_order {
-            let mut saw_move = false;
+            let mut move_outs = 0u32;
+            let mut pushed = false;
             for (usage, span) in events {
                 if matches!(usage, Usage::MoveOut) {
-                    saw_move = true;
-                } else if saw_move
-                    && matches!(usage, Usage::Read | Usage::Mutate)
-                    && let Some(ty) = type_for_binding(name, self.fn_key, self.def, self.typed)
+                    move_outs += 1;
+                }
+                let needs = move_outs >= 2
+                    || (move_outs >= 1 && matches!(usage, Usage::Read | Usage::Mutate));
+                if !pushed
+                    && needs
+                    && let Some(ty) = self.binding_ty(name)
                     && is_clone_ty(
                         &ty,
                         self.typed
@@ -642,6 +720,7 @@ impl<'a> Collector<'a> {
                         span: *span,
                         note: format!("[auto-clone @ offset {}] {name}", span.start),
                     });
+                    pushed = true;
                 }
             }
         }

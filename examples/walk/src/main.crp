@@ -3,5 +3,13 @@
 pub main() = {
     paths := walk(".")
     print(len(paths))
+    neat := walk_excluding(".", ["target"])
+    print(len(neat))
     print(basename("a/b/c.txt"))
+}
+
+test "walk_excluding shrinks tree" = {
+    a := walk(".")
+    b := walk_excluding(".", ["target"])
+    assert_eq(len(b) < len(a), true)
 }

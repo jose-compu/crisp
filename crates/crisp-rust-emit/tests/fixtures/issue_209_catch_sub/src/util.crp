@@ -1,0 +1,1 @@
+pub read_safe(p: str) -> str = read_to_string(p) catch e -> ""

@@ -15,6 +15,76 @@ pub trait Ord {
     fn compare(&self, other: &Self) -> i64;
 }
 
+
+#[derive(Clone)]
+pub struct Match {
+    pub start: i64,
+    pub end: i64,
+    pub text: String,
+}
+
+#[derive(Clone)]
+pub struct FileInfo {
+    pub size: i64,
+    pub is_file: bool,
+    pub is_dir: bool,
+    pub is_symlink: bool,
+}
+
+fn __crisp_char_slice(s: &str, lo: i64, hi: i64) -> String {
+    let len = s.chars().count() as i64;
+    let lo = lo.clamp(0, len);
+    let hi = hi.clamp(lo, len);
+  let mut out = String::new();
+    let mut i = 0i64;
+    for ch in s.chars() {
+        if i >= lo && i < hi {
+            out.push(ch);
+        }
+        i += 1;
+        if i >= hi {
+            break;
+        }
+    }
+    out
+}
+
+fn __crisp_walk_dir(root: &str, exclude: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_string()];
+    while let Some(dir) = stack.pop() {
+        let rd = match std::fs::read_dir(&dir) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        for ent in rd.flatten() {
+            let path = ent.path();
+            let meta = match std::fs::symlink_metadata(&path) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            if meta.is_symlink() {
+                continue;
+            }
+            let s = path.to_string_lossy().into_owned();
+            if meta.is_dir() {
+                let base = std::path::Path::new(&s)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                if exclude.iter().any(|e| e == &base) {
+                    continue;
+                }
+                stack.push(s);
+            } else if meta.is_file() {
+                out.push(s);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 trait Named {
     fn name(&self) -> String;
 }

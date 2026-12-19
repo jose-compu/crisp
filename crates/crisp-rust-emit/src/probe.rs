@@ -673,11 +673,19 @@ fn emit_expr_inner(
         }
         ExprKind::Slice { base, lo, hi } => {
             emit_expr(out, base, osig, ownership);
-            let _ = write!(out, "[(");
-            emit_expr(out, lo, osig, ownership);
-            let _ = write!(out, ") as usize..(");
-            emit_expr(out, hi, osig, ownership);
-            let _ = write!(out, ") as usize].to_vec()");
+            let _ = write!(out, "[");
+            if let Some(lo) = lo {
+                let _ = write!(out, "(");
+                emit_expr(out, lo, osig, ownership);
+                let _ = write!(out, ") as usize");
+            }
+            let _ = write!(out, "..");
+            if let Some(hi) = hi {
+                let _ = write!(out, "(");
+                emit_expr(out, hi, osig, ownership);
+                let _ = write!(out, ") as usize");
+            }
+            let _ = write!(out, "].to_vec()");
         }
         ExprKind::IndexAssign { base, index, value } => {
             let _ = write!(out, "{{ ");

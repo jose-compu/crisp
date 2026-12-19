@@ -149,8 +149,12 @@ fn walk_expr<'a>(expr: &'a Expr, offset: u32, best: &mut Option<(u32, Located<'a
         }
         ExprKind::Slice { base, lo, hi } => {
             walk_expr(base, offset, best);
-            walk_expr(lo, offset, best);
-            walk_expr(hi, offset, best);
+            if let Some(lo) = lo {
+                walk_expr(lo, offset, best);
+            }
+            if let Some(hi) = hi {
+                walk_expr(hi, offset, best);
+            }
         }
         ExprKind::IndexAssign { base, index, value } => {
             walk_expr(base, offset, best);

@@ -60,6 +60,11 @@ pub fn emit_crate(cir: &CirCrate) -> EmitResult {
             continue;
         }
         let mut mod_src = String::new();
+        if module_uses_crisp_error(m) {
+            let _ = writeln!(mod_src, "use crate::CrispError;");
+            let _ = writeln!(mod_src);
+        }
+        crate::stdlib_emit::emit_regex_statics(&mut mod_src, &m.regex_statics);
         emit_module_items(&mut mod_src, m, cir, &mut map, false);
         leaf_bodies.insert(m.path.clone(), mod_src);
     }
@@ -180,56 +185,65 @@ fn direct_child_segments(
     children
 }
 
-fn crate_emits_crisp_error(cir: &CirCrate) -> bool {
-    fn expr_fallible(e: &CirExpr) -> bool {
-        match e {
-            CirExpr::Call { fallible: true, .. } => true,
-            CirExpr::Call { args, .. } => args.iter().any(|a| expr_fallible(&a.expr)),
-            CirExpr::Unary { expr, .. }
-            | CirExpr::Clone { expr, .. }
-            | CirExpr::Borrow { expr, .. }
-            | CirExpr::Throw { payload: expr, .. }
-            | CirExpr::Try { expr, .. }
-            | CirExpr::Field { base: expr, .. }
-            | CirExpr::Print { arg: expr, .. }
-            | CirExpr::Await { expr, .. } => expr_fallible(expr),
-            CirExpr::BinOp { left, right, .. } => expr_fallible(left) || expr_fallible(right),
-            CirExpr::Block(b) => {
-                b.stmts.iter().any(|s| match s {
-                    CirStmt::Expr(e)
-                    | CirStmt::Let { value: e, .. }
-                    | CirStmt::Assign { value: e, .. } => expr_fallible(e),
-                }) || b.tail.as_ref().is_some_and(|t| expr_fallible(t))
-            }
-            CirExpr::If {
-                cond,
-                then_branch,
-                else_branch,
-                ..
-            } => {
-                expr_fallible(cond)
-                    || expr_fallible(then_branch)
-                    || else_branch.as_ref().is_some_and(|e| expr_fallible(e))
-            }
-            CirExpr::Catch { expr, arms, .. } => {
-                expr_fallible(expr) || arms.iter().any(|a| expr_fallible(&a.body))
-            }
-            CirExpr::Return { value, .. } => value.as_ref().is_some_and(|v| expr_fallible(v)),
-            _ => false,
+fn expr_uses_crisp_error(e: &CirExpr) -> bool {
+    match e {
+        CirExpr::Call { fallible: true, .. } => true,
+        CirExpr::Call { args, .. } => args.iter().any(|a| expr_uses_crisp_error(&a.expr)),
+        CirExpr::Throw { .. } | CirExpr::Catch { .. } => true,
+        CirExpr::Unary { expr, .. }
+        | CirExpr::Clone { expr, .. }
+        | CirExpr::Borrow { expr, .. }
+        | CirExpr::Try { expr, .. }
+        | CirExpr::Field { base: expr, .. }
+        | CirExpr::Print { arg: expr, .. }
+        | CirExpr::Await { expr, .. } => expr_uses_crisp_error(expr),
+        CirExpr::BinOp { left, right, .. } => {
+            expr_uses_crisp_error(left) || expr_uses_crisp_error(right)
         }
+        CirExpr::Block(b) => {
+            b.stmts.iter().any(|s| match s {
+                CirStmt::Expr(e)
+                | CirStmt::Let { value: e, .. }
+                | CirStmt::Assign { value: e, .. } => expr_uses_crisp_error(e),
+            }) || b.tail.as_ref().is_some_and(|t| expr_uses_crisp_error(t))
+        }
+        CirExpr::If {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            expr_uses_crisp_error(cond)
+                || expr_uses_crisp_error(then_branch)
+                || else_branch
+                    .as_ref()
+                    .is_some_and(|e| expr_uses_crisp_error(e))
+        }
+        CirExpr::Return { value, .. } => value.as_ref().is_some_and(|v| expr_uses_crisp_error(v)),
+        _ => false,
     }
-    cir.modules.iter().any(|m| {
-        m.items.iter().any(|item| match item {
-            CirItem::Function(f) => {
-                f.body.stmts.iter().any(|s| match s {
+}
+
+fn module_uses_crisp_error(module: &CirModule) -> bool {
+    module.items.iter().any(|item| match item {
+        CirItem::Function(f) => {
+            f.fallible
+                || f.body.stmts.iter().any(|s| match s {
                     CirStmt::Expr(e)
                     | CirStmt::Let { value: e, .. }
-                    | CirStmt::Assign { value: e, .. } => expr_fallible(e),
-                }) || f.body.tail.as_ref().is_some_and(|t| expr_fallible(t))
-            }
-            _ => false,
-        })
+                    | CirStmt::Assign { value: e, .. } => expr_uses_crisp_error(e),
+                })
+                || f.body
+                    .tail
+                    .as_ref()
+                    .is_some_and(|t| expr_uses_crisp_error(t))
+        }
+        _ => false,
     })
+}
+
+fn crate_emits_crisp_error(cir: &CirCrate) -> bool {
+    cir.modules.iter().any(module_uses_crisp_error)
 }
 
 fn emit_prelude(out: &mut String, cir: &CirCrate) {
@@ -813,6 +827,12 @@ fn format_param(
     mut_names: &HashSet<String>,
 ) -> String {
     if p.name == "self" {
+        if trait_impl.is_some() {
+            return match p.mode {
+                OwnershipMode::MutBorrow => "&mut self".into(),
+                _ => "&self".into(),
+            };
+        }
         return match p.mode {
             OwnershipMode::Borrow => "&self".into(),
             OwnershipMode::MutBorrow => "&mut self".into(),
@@ -1481,22 +1501,52 @@ pub(crate) fn emit_expr(
         } => {
             map.record(out.len() as u32, *span);
             if cir_ty_is_vec(ty) {
+                let _ = write!(out, "({{ let __v = ");
                 emit_expr(out, base, current_module, map);
-                let _ = write!(out, "[(");
-                emit_expr(out, lo, current_module, map);
-                let _ = write!(out, ") as usize..(");
-                emit_expr(out, hi, current_module, map);
-                let _ = write!(out, ") as usize].to_vec()");
+                let _ = write!(out, "; let __n = __v.len(); let __lo = ");
+                match lo {
+                    Some(lo) => {
+                        emit_expr(out, lo, current_module, map);
+                        let _ = write!(out, " as usize");
+                    }
+                    None => {
+                        let _ = write!(out, "0usize");
+                    }
+                }
+                let _ = write!(out, "; let __hi = ");
+                match hi {
+                    Some(hi) => {
+                        emit_expr(out, hi, current_module, map);
+                        let _ = write!(out, " as usize");
+                    }
+                    None => {
+                        let _ = write!(out, "__n");
+                    }
+                }
+                let _ = write!(
+                    out,
+                    "; if __lo > __hi || __hi > __n {{ panic!(\"slice bounds\"); }} __v[__lo..__hi].to_vec() }})"
+                );
             } else {
                 let _ = write!(out, "({{ let __s = ");
                 emit_str_expr(out, base, current_module, map);
-                let _ = write!(out, "; let __lo = ");
-                emit_expr(out, lo, current_module, map);
+                let _ = write!(out, "; let __len = __s.chars().count() as i64; let __lo = ");
+                match lo {
+                    Some(lo) => emit_expr(out, lo, current_module, map),
+                    None => {
+                        let _ = write!(out, "0");
+                    }
+                }
                 let _ = write!(out, "; let __hi = ");
-                emit_expr(out, hi, current_module, map);
+                match hi {
+                    Some(hi) => emit_expr(out, hi, current_module, map),
+                    None => {
+                        let _ = write!(out, "__len");
+                    }
+                }
                 let _ = write!(
                     out,
-                    "; let __len = __s.len() as i64; if __lo < 0 || __hi < 0 || __lo > __hi || __hi > __len || !__s.is_char_boundary(__lo as usize) || !__s.is_char_boundary(__hi as usize) {{ return Err(CrispError::Thrown(\"str slice bounds\".into())); }} __s[__lo as usize..__hi as usize].to_string() }})"
+                    "; if __lo < 0 || __hi < 0 || __lo > __hi || __hi > __len {{ return Err(CrispError::Thrown(\"str slice bounds\".into())); }} __crisp_char_slice(&__s, __lo, __hi) }})"
                 );
             }
         }
@@ -1856,8 +1906,12 @@ fn walk_expr_index_assign(expr: &CirExpr, names: &mut HashSet<String>) {
         }
         CirExpr::Slice { base, lo, hi, .. } => {
             walk_expr_index_assign(base, names);
-            walk_expr_index_assign(lo, names);
-            walk_expr_index_assign(hi, names);
+            if let Some(lo) = lo {
+                walk_expr_index_assign(lo, names);
+            }
+            if let Some(hi) = hi {
+                walk_expr_index_assign(hi, names);
+            }
         }
         CirExpr::While { cond, body, .. } => {
             walk_expr_index_assign(cond, names);
@@ -2034,9 +2088,8 @@ fn emit_call_expr(
                 let _ = write!(out, ")");
             }
             "Vec::len" if !args.is_empty() => {
-                let _ = write!(out, "(");
                 emit_vec_receiver(out, &args[0].expr, current_module, map);
-                let _ = write!(out, ".len() as i64)");
+                let _ = write!(out, ".len() as i64");
             }
             "__crisp_starts_with" if args.len() >= 2 => {
                 emit_str_receiver(out, &args[0].expr, current_module, map);
@@ -2713,7 +2766,23 @@ fn qualify_type_name(
     format!("crate::{}::{name}", def.replace('.', "::"))
 }
 
+fn cir_expr_emits_trailing_as_i64(expr: &CirExpr) -> bool {
+    match expr {
+        CirExpr::Cast { .. } => true,
+        CirExpr::Call { callee, module, .. } => std_rust_path(module, callee).is_some_and(|path| {
+            matches!(
+                path,
+                "Vec::len" | "__crisp_byte_len" | "__crisp_char_len" | "__crisp_json_len"
+            )
+        }),
+        _ => false,
+    }
+}
+
 fn binop_needs_parens(child: &CirExpr, parent: CirBinOp, is_right: bool) -> bool {
+    if matches!(parent, CirBinOp::Lt) && !is_right && cir_expr_emits_trailing_as_i64(child) {
+        return true;
+    }
     match child {
         CirExpr::BinOp { op, .. } => {
             if matches!(*op, CirBinOp::Pow | CirBinOp::Concat) {
@@ -2853,12 +2922,27 @@ fn vec_elem_rust(ty: &CirTy, current_module: &str, map: &EmitSourceMap) -> Strin
             None => "i64".into(),
         },
         CirTy::Var(_) => "i64".into(),
+        other if cir_ty_is_json(other) => "serde_json::Value".into(),
         _ => format_ty_in(ty, current_module, &map.type_modules),
     }
 }
 
 pub(crate) fn escape_str(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {
+                let _ = write!(out, "\\u{{{:04x}}}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 fn escape_format_lit(s: &str) -> String {

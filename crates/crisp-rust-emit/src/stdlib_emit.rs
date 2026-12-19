@@ -6,17 +6,30 @@ use crisp_cir::{CirCallArg, CirCrate, CirExpr};
 use crisp_ownership::OwnershipMode;
 use std::fmt::Write;
 
-pub fn emit_std_prelude_extra(out: &mut String, cir: &CirCrate) {
-    for (id, pat) in &cir.regex_statics {
+pub fn emit_regex_statics(out: &mut String, statics: &[(String, String)]) {
+    for (id, pat) in statics {
         let esc = pat.replace('\\', "\\\\").replace('"', "\\\"");
         let _ = writeln!(
             out,
             "static {id}: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(\"{esc}\").expect(\"regex\"));"
         );
     }
-    if !cir.regex_statics.is_empty() || cir.inject_rust_deps.contains("regex") {
+    if !statics.is_empty() {
         let _ = writeln!(out);
     }
+}
+
+pub fn emit_std_prelude_extra(out: &mut String, cir: &CirCrate) {
+    if cir.modules.len() == 1 && (cir.modules[0].path == "main" || cir.modules[0].path == "lib") {
+        emit_regex_statics(out, &cir.modules[0].regex_statics);
+    }
+    if cir_has_regex_statics(cir) || cir.inject_rust_deps.contains("regex") {
+        let _ = writeln!(out);
+    }
+}
+
+pub fn cir_has_regex_statics(cir: &CirCrate) -> bool {
+    cir.modules.iter().any(|m| !m.regex_statics.is_empty()) || !cir.regex_statics.is_empty()
 }
 
 pub fn try_emit_stdlib_call(
@@ -29,8 +42,15 @@ pub fn try_emit_stdlib_call(
 ) -> bool {
     match path {
         "__crisp_chars" if !args.is_empty() => {
-            emit_strish(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".chars().collect::<Vec<char>>()");
+            let _ = write!(out, "(");
+            emit_call_arg(
+                out,
+                &args[0].expr,
+                OwnershipMode::Owned,
+                current_module,
+                map,
+            );
+            let _ = write!(out, ").chars().collect::<Vec<char>>()");
             true
         }
         "__crisp_code" if !args.is_empty() => {
@@ -68,15 +88,74 @@ pub fn try_emit_stdlib_call(
             let _ = write!(out, ").to_string())");
             true
         }
-        "__crisp_regex_find_line" if args.len() >= 2 => {
+        "__crisp_regex_find_line" | "__crisp_regex_match_line" if args.len() >= 2 => {
             let _ = write!(out, "({{ let re = ");
             emit_regex_receiver(out, &args[0].expr, current_module, map);
             let _ = write!(out, "; let text = ");
             emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
             let _ = write!(
                 out,
-                ".to_string(); let mut found: i64 = 0; for (i, line) in text.lines().enumerate() {{ if re.is_match(line) {{ found = (i as i64) + 1; break; }} }} found }})"
+                ".to_string(); let mut found: i64 = 0; if let Some(m) = re.find(&text) {{ found = text[..m.start()].bytes().filter(|b| *b == b'\\n').count() as i64 + 1; }} found }})"
             );
+            true
+        }
+        "__crisp_regex_find" if args.len() >= 2 => {
+            let _ = write!(out, "({{ let re = ");
+            emit_regex_receiver(out, &args[0].expr, current_module, map);
+            let _ = write!(out, "; let text = ");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(
+                out,
+                ".to_string(); re.find(&text).map(|m| Match {{ start: m.start() as i64, end: m.end() as i64, text: m.as_str().to_string() }}) }})"
+            );
+            true
+        }
+        "__crisp_regex_captures" if args.len() >= 2 => {
+            let _ = write!(out, "({{ let re = ");
+            emit_regex_receiver(out, &args[0].expr, current_module, map);
+            let _ = write!(out, "; let text = ");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(
+                out,
+                ".to_string(); match re.captures(&text) {{ Some(c) => (0..c.len()).map(|i| c.get(i).map(|m| m.as_str().to_string()).unwrap_or_default()).collect(), None => Vec::new() }} }})"
+            );
+            true
+        }
+        "__crisp_regex_capture_name" if args.len() >= 3 => {
+            let _ = write!(out, "({{ let re = ");
+            emit_regex_receiver(out, &args[0].expr, current_module, map);
+            let _ = write!(out, "; let text = ");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(out, ".to_string(); let name = ");
+            emit_call_arg(out, &args[2].expr, args[2].mode, current_module, map);
+            let _ = write!(
+                out,
+                ".to_string(); re.captures(&text).and_then(|c| c.name(&name).map(|m| m.as_str().to_string())) }})"
+            );
+            true
+        }
+        "__crisp_char_len" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_call_arg(
+                out,
+                &args[0].expr,
+                OwnershipMode::Owned,
+                current_module,
+                map,
+            );
+            let _ = write!(out, ").chars().count() as i64");
+            true
+        }
+        "__crisp_byte_len" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_call_arg(
+                out,
+                &args[0].expr,
+                OwnershipMode::Owned,
+                current_module,
+                map,
+            );
+            let _ = write!(out, ").len() as i64");
             true
         }
         "__crisp_regex_replace_all" if args.len() >= 3 => {
@@ -157,7 +236,15 @@ pub fn try_emit_stdlib_call(
         "__crisp_walk" if !args.is_empty() => {
             let _ = write!(out, "__crisp_walk_dir(&(");
             emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
-            let _ = write!(out, ").to_string())");
+            let _ = write!(out, ").to_string(), &[])");
+            true
+        }
+        "__crisp_walk_excluding" if args.len() >= 2 => {
+            let _ = write!(out, "__crisp_walk_dir(&(");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(out, ").to_string(), &(");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(out, "))");
             true
         }
         "__crisp_metadata" if !args.is_empty() => {
@@ -167,6 +254,106 @@ pub fn try_emit_stdlib_call(
                 out,
                 ").to_string()).ok().map(|m| serde_json::json!({{ \"len\": m.len() as i64, \"is_file\": m.is_file(), \"is_dir\": m.is_dir(), \"is_symlink\": m.file_type().is_symlink() }}))"
             );
+            true
+        }
+        "__crisp_file_info" if !args.is_empty() => {
+            let _ = write!(out, "std::fs::symlink_metadata(&(");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(
+                out,
+                ").to_string()).ok().map(|m| FileInfo {{ size: m.len() as i64, is_file: m.is_file(), is_dir: m.is_dir(), is_symlink: m.file_type().is_symlink() }})"
+            );
+            true
+        }
+        "__crisp_json_keys" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(
+                out,
+                ").as_object().map(|o| o.keys().map(|k| k.to_string()).collect::<Vec<_>>()).unwrap_or_default()"
+            );
+            true
+        }
+        "__crisp_json_values" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(
+                out,
+                ").as_object().map(|o| o.values().cloned().collect::<Vec<_>>()).unwrap_or_default()"
+            );
+            true
+        }
+        "__crisp_json_get_index" if args.len() >= 2 => {
+            let _ = write!(out, "(");
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ").get((");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(out, ") as usize)).cloned()");
+            true
+        }
+        "__crisp_json_as_str" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ").as_str().map(|s| s.to_string())");
+            true
+        }
+        "__crisp_json_as_int" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ").as_i64()");
+            true
+        }
+        "__crisp_json_as_bool" if !args.is_empty() => {
+            let _ = write!(out, "(");
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ").as_bool()");
+            true
+        }
+        "__crisp_json_is_object" if !args.is_empty() => {
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ".is_object()");
+            true
+        }
+        "__crisp_json_is_array" if !args.is_empty() => {
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ".is_array()");
+            true
+        }
+        "__crisp_json_is_string" if !args.is_empty() => {
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ".is_string()");
+            true
+        }
+        "__crisp_json_is_number" if !args.is_empty() => {
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ".is_number()");
+            true
+        }
+        "__crisp_json_is_bool" if !args.is_empty() => {
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ".is_bool()");
+            true
+        }
+        "__crisp_json_is_null" if !args.is_empty() => {
+            emit_expr(out, &args[0].expr, current_module, map);
+            let _ = write!(out, ".is_null()");
+            true
+        }
+        "__crisp_json_object" if args.len() >= 2 => {
+            let _ = write!(out, "({{ let keys = ");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(out, "; let vals = ");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(
+                out,
+                "; let mut m = serde_json::Map::new(); for (k, v) in keys.iter().zip(vals.iter()) {{ m.insert(k.clone(), v.clone()); }} serde_json::Value::Object(m) }})"
+            );
+            true
+        }
+        "__crisp_json_array" if !args.is_empty() => {
+            let _ = write!(out, "serde_json::Value::Array((");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(out, ").iter().cloned().collect())");
             true
         }
         "__crisp_basename" if !args.is_empty() => {
@@ -261,10 +448,6 @@ pub fn try_emit_stdlib_call(
     }
 }
 
-fn emit_strish(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut EmitSourceMap) {
-    emit_call_arg(out, expr, OwnershipMode::Borrow, current_module, map);
-}
-
 /// `LazyLock<Regex>` static or owned `Regex` — parenthesize so `.` binds correctly.
 fn emit_regex_receiver(
     out: &mut String,
@@ -300,14 +483,45 @@ pub(crate) fn regex_static_ident(expr: &CirExpr) -> Option<&str> {
 }
 
 pub fn stdlib_support_snippet(cir: &CirCrate) -> String {
-    if cir.inject_rust_deps.is_empty() && cir.regex_statics.is_empty() {
-        return String::new();
-    }
+    let _ = cir;
     let mut s = String::new();
     let _ = writeln!(
         s,
         r#"
-fn __crisp_walk_dir(root: &str) -> Vec<String> {{
+#[derive(Clone)]
+pub struct Match {{
+    pub start: i64,
+    pub end: i64,
+    pub text: String,
+}}
+
+#[derive(Clone)]
+pub struct FileInfo {{
+    pub size: i64,
+    pub is_file: bool,
+    pub is_dir: bool,
+    pub is_symlink: bool,
+}}
+
+fn __crisp_char_slice(s: &str, lo: i64, hi: i64) -> String {{
+    let len = s.chars().count() as i64;
+    let lo = lo.clamp(0, len);
+    let hi = hi.clamp(lo, len);
+  let mut out = String::new();
+    let mut i = 0i64;
+    for ch in s.chars() {{
+        if i >= lo && i < hi {{
+            out.push(ch);
+        }}
+        i += 1;
+        if i >= hi {{
+            break;
+        }}
+    }}
+    out
+}}
+
+fn __crisp_walk_dir(root: &str, exclude: &[String]) -> Vec<String> {{
     let mut out = Vec::new();
     let mut stack = vec![root.to_string()];
     while let Some(dir) = stack.pop() {{
@@ -326,6 +540,13 @@ fn __crisp_walk_dir(root: &str) -> Vec<String> {{
             }}
             let s = path.to_string_lossy().into_owned();
             if meta.is_dir() {{
+                let base = std::path::Path::new(&s)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                if exclude.iter().any(|e| e == &base) {{
+                    continue;
+                }}
                 stack.push(s);
             }} else if meta.is_file() {{
                 out.push(s);

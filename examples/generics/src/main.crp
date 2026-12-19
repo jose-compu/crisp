@@ -45,14 +45,14 @@ test "id and pair" = {
         left: 1
         right: 2
     }
-    assert_eq(first(p), 1)
-    assert_eq(second(p), 2)
+    assert_eq(p.left, 1)
+    assert_eq(p.right, 2)
     q := Pair {
         left: 8
         right: 9
     }
-    assert_eq(first(q), 8)
-    assert_eq(second(q), 9)
+    assert_eq(q.left, 8)
+    assert_eq(q.right, 9)
 }
 
 test "mixed pair" = {
@@ -60,8 +60,8 @@ test "mixed pair" = {
         left: 3
         right: "hi"
     }
-    assert_eq(first(p), 3)
-    assert_eq(second(p), "hi")
+    assert_eq(p.left, 3)
+    assert_eq(p.right, "hi")
 }
 
 test "parametric shape" = {
@@ -111,5 +111,5 @@ pub main() = {
         left: n
         right: unwrap_str(s)
     }
-    log("n={n} v={v} w={w} s={second(mixed)} mix={first(mixed)}")
+    log("n={n} v={v} w={w} s={mixed.right} mix={mixed.left}")
 }

@@ -35,7 +35,7 @@ pub struct EmitOutput {
     pub source_map: EmitSourceMap,
 }
 
-fn merge_cir_deps(deps: &mut Vec<crisp_manifest::ResolvedDependency>, cir: &CirCrate) {
+pub(crate) fn merge_cir_deps(deps: &mut Vec<crisp_manifest::ResolvedDependency>, cir: &CirCrate) {
     for name in &cir.inject_rust_deps {
         if deps.iter().any(|d| d.name == *name) {
             continue;

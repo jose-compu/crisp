@@ -19,6 +19,7 @@ pub struct CirCrate {
     pub rust_extern_vec_params: std::collections::BTreeMap<(String, String), Vec<bool>>,
     pub inject_rust_deps: std::collections::BTreeSet<String>,
     pub regex_statics: Vec<(String, String)>,
+    pub walk_used: bool,
     pub package_version: String,
 }
 
@@ -26,6 +27,8 @@ pub struct CirCrate {
 pub struct CirModule {
     pub path: String,
     pub items: Vec<CirItem>,
+    /// `regex("literal")` hoists for this module only (#210).
+    pub regex_statics: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -382,11 +385,11 @@ pub enum CirExpr {
         ty: CirTy,
         span: Span,
     },
-    /// Copied subrange `xs[lo..hi]` → `vec<T>` (#159).
+    /// Copied subrange `xs[lo..hi]` → `vec<T>` (#159). `None` = open end (#216).
     Slice {
         base: Box<CirExpr>,
-        lo: Box<CirExpr>,
-        hi: Box<CirExpr>,
+        lo: Option<Box<CirExpr>>,
+        hi: Option<Box<CirExpr>>,
         ty: CirTy,
         span: Span,
     },

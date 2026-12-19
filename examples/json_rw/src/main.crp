@@ -10,4 +10,17 @@ pub main() = {
         some(arr) -> print(len(push(arr, 2)))
         none -> print("fail")
     }
+    match parse_json("{\"x\": 3}") {
+        some(obj) -> {
+            print(len(keys(obj)))
+            print(as_int(get(obj, "x")))
+        }
+        none -> print("fail")
+    }
+}
+
+test "json keys" = {
+    v := doc()
+    v2 := set(v, "tag", "x")
+    assert_eq(len(keys(v2)) > 0, true)
 }

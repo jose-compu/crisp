@@ -266,7 +266,7 @@ pub fn std_functions() -> &'static [StdFn] {
         },
         StdFn {
             module: "std.regex",
-            name: "find",
+            name: "regex_find",
             rust_path: "__crisp_regex_find",
         },
         StdFn {

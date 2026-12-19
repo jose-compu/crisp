@@ -6,7 +6,7 @@ Crisp (`.crp`) is a systems language that transpiles to Rust. You write compact 
 
 ## Prerequisites
 
-- [Rust](https://rustup.rs/) **1.85+** (MSRV) with `cargo` and `rustc` on `PATH`
+- [Rust](https://rustup.rs/) **1.88+** (MSRV) with `cargo` and `rustc` on `PATH`
 - Optional: this repository (examples and contributing)
 
 ## 1. Install the toolchain

@@ -13,7 +13,7 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ### Added
 
-- Regex: `find`, `captures`, `capture_name`, `match_line` (whole-text line lookup), plus `Match` spans.
+- Regex: `regex_find`, `captures`, `capture_name`, `match_line` (whole-text line lookup), plus `Match` spans.
 - `std.json`: `keys`, `values`, `get_index`, `as_str` / `as_int` / `as_bool`, `is_*` predicates, `json_object`, `json_array`.
 - `walk_excluding`, typed `file_info`, `char_len`, `byte_len`, open-ended slices (`xs[lo..]`, `xs[..hi]`).
 

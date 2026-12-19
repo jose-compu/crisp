@@ -1,0 +1,5 @@
+headline: Regex captures, JSON walking, and submodule builds
+benefit1: compile catch, regex literals, and hex inside modules
+benefit2: read capture groups, match spans, and JSON object keys
+benefit3: walk with excluded directories and slice strings by range
+tagline: Crisp Programming Language · v1.16.0

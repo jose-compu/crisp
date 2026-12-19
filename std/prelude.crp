@@ -1,6 +1,10 @@
 -- Crisp standard library prelude (spec §15)
 -- Documentation mirror; live symbols are compiler-injected (see crisp-resolve).
 
+-- v1.16.0 highlights (see std.regex, std.json, std.string, std.fs): regex_find, captures,
+-- capture_name, match_line, Match, keys/values/get_index, json_object/json_array, walk_excluding,
+-- file_info, char_len, byte_len, open-ended slices xs[lo..] / xs[..hi].
+
 -- Core types: ?T, Result<T,E>, str, vec, map, set
 -- IO: std.io, std.fs, std.net.parse_ip; HTTP via rust=true crates (e.g. ureq)
 -- Concurrency: std.async, std.sync, std.atomic

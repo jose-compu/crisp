@@ -7,7 +7,7 @@
 | Workspace crates / `crisp` | Semver in root `Cargo.toml` (must match release tag) |
 | Language `edition` in `crisp.toml` | `2026` for spec v0.2; breaking language changes bump edition |
 | `crisp.lock` | Regenerate when `pub` API signatures change |
-| MSRV | Rust **1.85** (`rust-version`); CI MSRV job + multi-OS (see `ci.yml`) |
+| MSRV | Rust **1.88** (`rust-version`); CI MSRV job + multi-OS (see `ci.yml`) |
 
 GitHub milestones: **v1.5.0** (first public release), **v2.0.0** (self-hosting).
 
@@ -45,7 +45,7 @@ cargo install --path crates/crpc --locked
 | Homepage → https://crisp-lang.org/ (GitHub Pages + custom domain) | Done |
 | CI status badge on README | Done |
 | LICENSE dual files + SECURITY + CONTRIBUTING linked | Done |
-| Known limitations honest for current version | Done (v1.15.1) |
+| Known limitations honest for current version | Done (v1.16.0) |
 | Web docs on `docs` branch / Pages | Done (#39) |
 | Branch protection on `main` | Maintainer action (Settings → Branches) if plan allows |
 | Flip visibility to **public** | Maintainer action — [#58](https://github.com/jose-compu/crisp/issues/58) |

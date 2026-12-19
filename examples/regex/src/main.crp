@@ -6,4 +6,6 @@ pub main() = {
     text := "ok\nWARN: disk\nfail"
     print(find_line(regex("WARN"), text))
     print(replace_all(regex("a+"), "baaac", "X"))
+    m := regex_find(re, "abb")
+    print(m)
 }

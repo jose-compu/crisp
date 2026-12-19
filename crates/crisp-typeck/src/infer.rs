@@ -352,7 +352,7 @@ impl TypeChecker {
 
     fn note_std_dep(&mut self, name: &str) {
         match name {
-            "regex" | "is_match" | "find_line" | "match_line" | "find" | "captures"
+            "regex" | "is_match" | "find_line" | "match_line" | "regex_find" | "captures"
             | "capture_name" | "replace_all" => {
                 self.inject_rust_deps.insert("regex".into());
             }
@@ -3462,6 +3462,20 @@ impl TypeChecker {
                 self.expect_str_slice_arg(env, &args[1])?;
                 Ok(Some(Ty::Int))
             }
+            "regex_find" => {
+                arity!(2);
+                self.inject_rust_deps.insert("regex".into());
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &regex_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Option(Box::new(Ty::Named {
+                    name: "Match".into(),
+                    args: vec![],
+                }))))
+            }
             "captures" => {
                 arity!(2);
                 self.inject_rust_deps.insert("regex".into());
@@ -3631,20 +3645,9 @@ impl TypeChecker {
             }
             "find" => {
                 arity!(2);
-                let t0 = self.infer_expr(env, &args[0])?;
-                let a0 = self.ctx.apply(&t0);
-                if matches!(a0, Ty::Named { name, .. } if name == "Regex") {
-                    self.inject_rust_deps.insert("regex".into());
-                    self.expect_str_slice_arg(env, &args[1])?;
-                    Ok(Some(Ty::Option(Box::new(Ty::Named {
-                        name: "Match".into(),
-                        args: vec![],
-                    }))))
-                } else {
-                    self.expect_str_slice_arg(env, &args[0])?;
-                    self.expect_str_slice_arg(env, &args[1])?;
-                    Ok(Some(Ty::Option(Box::new(Ty::Int))))
-                }
+                self.expect_str_slice_arg(env, &args[0])?;
+                self.expect_str_slice_arg(env, &args[1])?;
+                Ok(Some(Ty::Option(Box::new(Ty::Int))))
             }
             "replace" | "trim" | "to_lower" | "to_upper" => {
                 if matches!(name, "replace") {
@@ -4446,6 +4449,16 @@ fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {
             Ty::Fn {
                 params: vec![regex_ty(), Ty::StrSlice],
                 ret: Box::new(Ty::Int),
+            },
+        ),
+        (
+            "regex_find",
+            Ty::Fn {
+                params: vec![regex_ty(), Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(Ty::Named {
+                    name: "Match".into(),
+                    args: vec![],
+                }))),
             },
         ),
         (

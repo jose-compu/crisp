@@ -598,10 +598,10 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
-                    local_name: "find",
+                    local_name: "regex_find",
                     symbol: SymbolKey {
                         module: "std.regex",
-                        name: "find",
+                        name: "regex_find",
                     },
                 },
                 ResolvedBinding {
@@ -1040,7 +1040,7 @@ ResolvedCrate {
                 "is_match",
                 "find_line",
                 "match_line",
-                "find",
+                "regex_find",
                 "captures",
                 "capture_name",
                 "replace_all",
@@ -1686,10 +1686,10 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
-                    local_name: "find",
+                    local_name: "regex_find",
                     symbol: SymbolKey {
                         module: "std.regex",
-                        name: "find",
+                        name: "regex_find",
                     },
                 },
                 ResolvedBinding {
@@ -2128,7 +2128,7 @@ ResolvedCrate {
                 "is_match",
                 "find_line",
                 "match_line",
-                "find",
+                "regex_find",
                 "captures",
                 "capture_name",
                 "replace_all",
@@ -2774,10 +2774,10 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
-                    local_name: "find",
+                    local_name: "regex_find",
                     symbol: SymbolKey {
                         module: "std.regex",
-                        name: "find",
+                        name: "regex_find",
                     },
                 },
                 ResolvedBinding {
@@ -3230,7 +3230,7 @@ ResolvedCrate {
                 "is_match",
                 "find_line",
                 "match_line",
-                "find",
+                "regex_find",
                 "captures",
                 "capture_name",
                 "replace_all",

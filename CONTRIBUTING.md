@@ -4,7 +4,7 @@ Thank you for contributing. Crisp is a **Rust-hosted bootstrap** compiler that t
 
 ## Prerequisites
 
-- Rust **1.85+** (MSRV in `[workspace.package] rust-version`; local default via `rust-toolchain.toml` → stable)
+- Rust **1.88+** (MSRV in `[workspace.package] rust-version`; local default via `rust-toolchain.toml` → stable)
 - `cargo`, `rustc`, and preferably `rustfmt` / `clippy` on `PATH`
 - CI: [`ci-ok`](.github/workflows/ci.yml) — affected crates on PRs, `main` pushes, and release tags; full suite on schedule when `main` moved (e.g. day after a release merge), plus merge queue
 

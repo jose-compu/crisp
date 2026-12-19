@@ -29,7 +29,7 @@ fn regex_find_match_type() {
     let tmp = tempfile::tempdir().unwrap();
     write_crate(
         tmp.path(),
-        "main() = {\n    re := regex(\"a(b)\")\n    m := find(re, \"ab\")\n    print(m)\n}",
+        "main() = {\n    re := regex(\"a(b)\")\n    m := regex_find(re, \"ab\")\n    print(m)\n}",
     );
     TypeChecker::check_crate(tmp.path()).expect("regex find");
 }

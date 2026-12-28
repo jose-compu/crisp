@@ -397,8 +397,7 @@ fn walk_expr(
         }
         ExprKind::Slice { base, lo, hi } => {
             if typed
-                .expr_tys
-                .get(&expr.span)
+                .expr_ty_in(module, expr.span)
                 .is_some_and(|t| matches!(t, Ty::Str | Ty::StrSlice))
             {
                 out.insert("Thrown");

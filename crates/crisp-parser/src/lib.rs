@@ -1,5 +1,5 @@
 //! Recursive-descent parser for Crisp (spec Appendix A).
-//! v1.16.0: module/test fixes, regex captures, JSON walk API, open slices; v1.15.x prelude emit fixes.
+//! v1.16.1: multi-module emit/test, catch infallibility, record reuse, u128 consts, std.process stderr/UTF-8.
 
 mod parser;
 

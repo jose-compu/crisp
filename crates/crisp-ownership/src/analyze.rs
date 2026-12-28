@@ -200,11 +200,12 @@ fn is_user_record(name: &str) -> bool {
 }
 
 fn for_iter_element_ty(
+    module: &str,
     iter: &Expr,
     typed: &crisp_typeck::TypedCrate,
     local_types: &BTreeMap<String, Ty>,
 ) -> Option<Ty> {
-    let vec_ty = if let Some(ty) = typed.expr_tys.get(&iter.span) {
+    let vec_ty = if let Some(ty) = typed.expr_ty_in(module, iter.span) {
         ty.clone()
     } else if let ExprKind::Ident(id) = &iter.kind {
         local_types.get(&id.name).cloned()?
@@ -287,9 +288,15 @@ struct Collector<'a> {
     fn_defs: &'a BTreeMap<String, (String, FunctionDef)>,
     typed: &'a crisp_typeck::TypedCrate,
     usages: BindingUsages,
-    use_order: BTreeMap<String, Vec<(Usage, crisp_ast::Span)>>,
+    use_order: BTreeMap<String, Vec<(Usage, crisp_ast::Span, u32)>>,
     locals: HashSet<String>,
     local_types: BTreeMap<String, Ty>,
+    /// Loop nesting depth at which each local/param was declared (#219).
+    binding_depth: BTreeMap<String, u32>,
+    /// Current loop nesting depth (#219).
+    loop_depth: u32,
+    /// When > 0, field accesses are in read-only positions (e.g. `len(o.f)`, `x in o.f`) (#219).
+    read_only_depth: u32,
     /// Bare names of this module's constants (#185).
     module_consts: HashSet<String>,
 }
@@ -305,8 +312,10 @@ impl<'a> Collector<'a> {
     ) -> Self {
         let mut locals = HashSet::new();
         let mut local_types = BTreeMap::new();
+        let mut binding_depth = BTreeMap::new();
         for p in &def.params {
             locals.insert(p.name.name.clone());
+            binding_depth.insert(p.name.name.clone(), 0);
             if let Some(ref ty) = p.ty {
                 local_types.insert(p.name.name.clone(), ast_type_to_ty(ty));
             }
@@ -329,6 +338,9 @@ impl<'a> Collector<'a> {
             use_order: BTreeMap::new(),
             locals,
             local_types,
+            binding_depth,
+            loop_depth: 0,
+            read_only_depth: 0,
             module_consts,
         }
     }
@@ -354,7 +366,7 @@ impl<'a> Collector<'a> {
         self.use_order
             .entry(name.to_string())
             .or_default()
-            .push((usage, span));
+            .push((usage, span, self.loop_depth));
     }
 
     fn usage_for_mode(mode: OwnershipMode) -> Usage {
@@ -369,6 +381,11 @@ impl<'a> Collector<'a> {
         match &expr.kind {
             ExprKind::Ident(id) if self.locals.contains(&id.name) => {
                 self.record_use(&id.name, Self::usage_for_mode(mode), expr.span);
+            }
+            _ if matches!(mode, OwnershipMode::Borrow) => {
+                self.read_only_depth += 1;
+                self.walk_expr(expr);
+                self.read_only_depth -= 1;
             }
             _ => self.walk_expr(expr),
         }
@@ -390,8 +407,18 @@ impl<'a> Collector<'a> {
                 self.walk_expr(value);
                 if let PatKind::Ident(name) = &pat.kind {
                     self.locals.insert(name.name.clone());
-                    if let Some(ty) = self.typed.expr_tys.get(&value.span) {
+                    self.binding_depth
+                        .insert(name.name.clone(), self.loop_depth);
+                    if let Some(ty) = self.typed.expr_ty_in(self.module, value.span) {
                         self.local_types.insert(name.name.clone(), ty.clone());
+                    } else if let ExprKind::StructLit { name: sname, .. } = &value.kind {
+                        self.local_types.insert(
+                            name.name.clone(),
+                            Ty::Named {
+                                name: sname.name.clone(),
+                                args: vec![],
+                            },
+                        );
                     }
                     if let ExprKind::Ident(src) = &value.kind
                         && self.locals.contains(&src.name)
@@ -443,10 +470,14 @@ impl<'a> Collector<'a> {
                 }
             }
             ExprKind::Binary { op, left, right } => {
-                self.walk_expr(left);
-                self.walk_expr(right);
-                if matches!(op, BinaryOp::Concat) {
-                    // both sides read
+                if matches!(op, BinaryOp::In | BinaryOp::Concat) {
+                    self.read_only_depth += 1;
+                    self.walk_expr(left);
+                    self.walk_expr(right);
+                    self.read_only_depth -= 1;
+                } else {
+                    self.walk_expr(left);
+                    self.walk_expr(right);
                 }
             }
             ExprKind::Unary { expr: inner, .. } => self.walk_expr(inner),
@@ -457,7 +488,7 @@ impl<'a> Collector<'a> {
                 {
                     let json_receiver = args
                         .first()
-                        .and_then(|a| self.typed.expr_tys.get(&a.span))
+                        .and_then(|a| self.typed.expr_ty_in(self.module, a.span))
                         .is_some_and(crisp_typeck::is_json_ty);
                     if !json_receiver {
                         if let Some(ExprKind::Ident(local)) = args.first().map(|e| &e.kind) {
@@ -512,9 +543,31 @@ impl<'a> Collector<'a> {
                         &func.kind,
                         ExprKind::Ident(id) if self.locals.contains(&id.name)
                     ) || matches!(&func.kind, ExprKind::Lambda { .. });
+                    let read_only_prelude = matches!(
+                        &func.kind,
+                        ExprKind::Ident(id)
+                            if matches!(
+                                id.name.as_str(),
+                                "len"
+                                    | "contains"
+                                    | "starts_with"
+                                    | "ends_with"
+                                    | "char_len"
+                                    | "byte_len"
+                                    | "join"
+                                    | "get"
+                                    | "get_index"
+                                    | "keys"
+                                    | "values"
+                                    | "to_json"
+                                    | "print"
+                            )
+                    );
                     for arg in args {
                         if callee_is_value {
                             self.apply_mode_to_expr(arg, OwnershipMode::Owned);
+                        } else if read_only_prelude {
+                            self.apply_mode_to_expr(arg, OwnershipMode::Borrow);
                         } else {
                             self.walk_expr(arg);
                         }
@@ -536,9 +589,10 @@ impl<'a> Collector<'a> {
                 }
             }
             ExprKind::Field { base, .. } => {
-                if let ExprKind::Ident(id) = &base.kind
+                if self.read_only_depth == 0
+                    && let ExprKind::Ident(id) = &base.kind
                     && self.locals.contains(&id.name)
-                    && let Some(ft) = self.typed.expr_tys.get(&expr.span)
+                    && let Some(ft) = self.typed.expr_ty_in(self.module, expr.span)
                     && !is_copy_ty(ft)
                 {
                     self.record_use(&id.name, Usage::MoveOut, expr.span);
@@ -546,7 +600,9 @@ impl<'a> Collector<'a> {
                 self.walk_expr(base);
             }
             ExprKind::Index { base, index } => {
+                self.read_only_depth += 1;
                 self.walk_expr(base);
+                self.read_only_depth -= 1;
                 self.walk_expr(index);
             }
             ExprKind::Slice { base, lo, hi } => {
@@ -580,8 +636,18 @@ impl<'a> Collector<'a> {
                 self.walk_expr(value);
                 if let PatKind::Ident(name) = &pat.kind {
                     self.locals.insert(name.name.clone());
-                    if let Some(ty) = self.typed.expr_tys.get(&value.span) {
+                    self.binding_depth
+                        .insert(name.name.clone(), self.loop_depth);
+                    if let Some(ty) = self.typed.expr_ty_in(self.module, value.span) {
                         self.local_types.insert(name.name.clone(), ty.clone());
+                    } else if let ExprKind::StructLit { name: sname, .. } = &value.kind {
+                        self.local_types.insert(
+                            name.name.clone(),
+                            Ty::Named {
+                                name: sname.name.clone(),
+                                args: vec![],
+                            },
+                        );
                     }
                     if let ExprKind::Ident(src) = &value.kind
                         && self.locals.contains(&src.name)
@@ -633,24 +699,36 @@ impl<'a> Collector<'a> {
                 }
             }
             ExprKind::While { cond, body } => {
+                self.loop_depth += 1;
                 self.walk_expr(cond);
                 self.walk_expr(body);
+                self.loop_depth -= 1;
             }
             ExprKind::For {
                 pat, iter, body, ..
             } => {
                 self.walk_expr(iter);
                 let saved = self.locals.clone();
+                self.loop_depth += 1;
                 if let PatKind::Ident(name) = &pat.kind {
                     self.locals.insert(name.name.clone());
-                    if let Some(ty) = for_iter_element_ty(iter, self.typed, &self.local_types) {
+                    self.binding_depth
+                        .insert(name.name.clone(), self.loop_depth);
+                    if let Some(ty) =
+                        for_iter_element_ty(self.module, iter, self.typed, &self.local_types)
+                    {
                         self.local_types.insert(name.name.clone(), ty);
                     }
                 }
                 self.walk_expr(body);
+                self.loop_depth -= 1;
                 self.locals = saved;
             }
-            ExprKind::Loop(body) => self.walk_expr(body),
+            ExprKind::Loop(body) => {
+                self.loop_depth += 1;
+                self.walk_expr(body);
+                self.loop_depth -= 1;
+            }
             ExprKind::Break(Some(v)) => self.walk_expr(v),
             ExprKind::Break(None) | ExprKind::Continue => {}
             ExprKind::Lambda { params, body } => {
@@ -694,13 +772,17 @@ impl<'a> Collector<'a> {
     fn detect_auto_clones(&self) -> Vec<AutoClone> {
         let mut out = Vec::new();
         for (name, events) in &self.use_order {
+            let decl_depth = self.binding_depth.get(name).copied().unwrap_or(0);
             let mut move_outs = 0u32;
             let mut pushed = false;
-            for (usage, span) in events {
+            for (usage, span, use_depth) in events {
+                let moved_in_outer_loop =
+                    matches!(usage, Usage::MoveOut) && *use_depth > decl_depth;
                 if matches!(usage, Usage::MoveOut) {
                     move_outs += 1;
                 }
-                let needs = move_outs >= 2
+                let needs = moved_in_outer_loop
+                    || move_outs >= 2
                     || (move_outs >= 1 && matches!(usage, Usage::Read | Usage::Mutate));
                 if !pushed
                     && needs

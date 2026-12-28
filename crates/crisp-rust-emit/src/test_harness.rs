@@ -16,7 +16,7 @@ use crisp_ownership::OwnershipMode;
 use crisp_resolve::module::load_module_graph;
 use crisp_resolve::stdlib::std_functions;
 use crisp_typeck::{Ty, TypeChecker};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write;
 use std::path::Path;
 use thiserror::Error;
@@ -97,9 +97,8 @@ fn emit_tests_by_module(
     tests: &[CollectedTest],
     cir: Option<&CirCrate>,
 ) -> BTreeMap<String, String> {
-    let expr_tys = TypeChecker::check_crate(crate_root)
-        .ok()
-        .map(|t| t.expr_tys);
+    let typed = TypeChecker::check_crate(crate_root).ok();
+    let graph = load_module_graph(crate_root).ok();
     let mut grouped: BTreeMap<String, Vec<&CollectedTest>> = BTreeMap::new();
     for t in tests.iter().filter(|t| !t.compile_fail) {
         grouped.entry(t.module.clone()).or_default().push(t);
@@ -110,15 +109,64 @@ fn emit_tests_by_module(
             continue;
         }
         let mut src = String::from(
-            "\n#[cfg(test)]\nmod crisp_tests {\n    use super::*;\n    #[allow(unused_imports)]\n    use crate::Show;\n    #[allow(unused_imports)]\n    use crate::Eq;\n    #[allow(unused_imports)]\n    use crate::Ord;\n\n",
+            "\n#[cfg(test)]\nmod crisp_tests {\n    use super::*;\n    #[allow(unused_imports)]\n    use crate::Show;\n    #[allow(unused_imports)]\n    use crate::Eq;\n    #[allow(unused_imports)]\n    use crate::Ord;\n",
         );
+        // Re-import Crisp `use` items visible in this module so submodule tests can call
+        // cross-module helpers directly (#224).
+        if let Some(ref g) = graph
+            && let Some(node) = g.modules.get(&module)
+        {
+            for item in &node.ast.items {
+                let Item::Use(u) = item else {
+                    continue;
+                };
+                if u.path
+                    .first()
+                    .is_some_and(|p| matches!(p.name.as_str(), "std" | "rust"))
+                {
+                    continue;
+                }
+                let mod_key = u
+                    .path
+                    .iter()
+                    .map(|p| p.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(".");
+                if !g.modules.contains_key(&mod_key) {
+                    continue;
+                }
+                let rust_mod = if mod_key == "main" {
+                    "crate".to_string()
+                } else {
+                    format!("crate::{}", mod_key.replace('.', "::"))
+                };
+                if let Some(imports) = &u.imports {
+                    for imp in imports {
+                        let _ = writeln!(src, "    #[allow(unused_imports)]");
+                        if let Some(alias) = &imp.alias {
+                            let _ = writeln!(
+                                src,
+                                "    use {rust_mod}::{} as {};",
+                                imp.name.name, alias.name
+                            );
+                        } else {
+                            let _ = writeln!(src, "    use {rust_mod}::{};", imp.name.name);
+                        }
+                    }
+                } else {
+                    let _ = writeln!(src, "    #[allow(unused_imports)]");
+                    let _ = writeln!(src, "    use {rust_mod}::*;");
+                }
+            }
+        }
+        src.push('\n');
         let mut used = HashSet::new();
         for t in runtime {
             let fn_name = unique_test_fn_name(&mut used, &t.module, &t.name);
             let ctx = HarnessCtx {
                 cir,
                 module: &t.module,
-                expr_tys: expr_tys.as_ref(),
+                typed: typed.as_ref(),
             };
             let _ = writeln!(src, "    #[test]");
             let _ = writeln!(src, "    fn {fn_name}() {{");
@@ -134,10 +182,20 @@ fn emit_tests_by_module(
 struct HarnessCtx<'a> {
     cir: Option<&'a CirCrate>,
     module: &'a str,
-    expr_tys: Option<&'a HashMap<Span, Ty>>,
+    typed: Option<&'a crisp_typeck::TypedCrate>,
 }
 
 impl HarnessCtx<'_> {
+    fn expr_ty(&self, span: Span) -> Option<&Ty> {
+        self.typed.and_then(|t| t.expr_ty_in(self.module, span))
+    }
+
+    fn fn_is_fallible(&self, name: &str) -> bool {
+        let Some(cir) = self.cir else {
+            return false;
+        };
+        cir_fn_fallible(cir, self.module, name)
+    }
     fn ident_param_mode(&self, callee: &str, index: usize) -> OwnershipMode {
         if self.rust_crate_for(callee).is_some() {
             return OwnershipMode::Owned;
@@ -227,6 +285,23 @@ fn cir_fn_param_mode(
         }
     }
     fallback.and_then(|f| param_mode_at(f, index, skip_self))
+}
+
+fn cir_fn_fallible(cir: &CirCrate, prefer_module: &str, name: &str) -> bool {
+    let mut fallback: Option<bool> = None;
+    for m in &cir.modules {
+        for item in &m.items {
+            if let CirItem::Function(f) = item
+                && f.name == name
+            {
+                if m.path == prefer_module {
+                    return f.fallible;
+                }
+                fallback = Some(f.fallible);
+            }
+        }
+    }
+    fallback.unwrap_or(false)
 }
 
 fn param_mode_at(f: &CirFunction, index: usize, skip_self: bool) -> Option<OwnershipMode> {
@@ -431,8 +506,7 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
                         if matches!(&func.kind, ExprKind::Ident(id) if id.name == "new")
                 )
                 || ctx
-                    .expr_tys
-                    .and_then(|m| m.get(&a0.span))
+                    .expr_ty(a0.span)
                     .is_some_and(|t| matches!(t, Ty::Named { name, .. } if name == "vec"));
             if vecish {
                 format!(
@@ -444,7 +518,7 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
                 format!(
                     "{}.contains({})",
                     emit_expr(ctx, a0),
-                    emit_expr(ctx, &args[1])
+                    emit_call_arg_for_test(ctx, &args[1], OwnershipMode::Borrow)
                 )
             }
         }
@@ -568,6 +642,7 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
     }
     match &expr.kind {
         ExprKind::Int(n) => n.to_string(),
+        ExprKind::UInt(n) => format!("{n}u128"),
         ExprKind::Float(f) => {
             if f.fract() == 0.0 {
                 format!("{f}.0_f64")
@@ -584,14 +659,38 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             }
         }
         ExprKind::Str(parts) => {
-            let mut s = String::from("\"");
-            for p in &parts.0 {
-                if let crisp_ast::expr::StringPart::Lit(l) = p {
-                    s.push_str(&crate::emit::escape_str(l));
+            let has_interp = parts
+                .0
+                .iter()
+                .any(|p| matches!(p, crisp_ast::expr::StringPart::Expr(_)));
+            if !has_interp {
+                let mut s = String::from("\"");
+                for p in &parts.0 {
+                    if let crisp_ast::expr::StringPart::Lit(l) = p {
+                        s.push_str(&crate::emit::escape_str(l));
+                    }
                 }
+                s.push('"');
+                s
+            } else {
+                let mut fmt = String::new();
+                let mut args = Vec::new();
+                for p in &parts.0 {
+                    match p {
+                        crisp_ast::expr::StringPart::Lit(l) => {
+                            let esc = crate::emit::escape_str(l)
+                                .replace('{', "{{")
+                                .replace('}', "}}");
+                            fmt.push_str(&esc);
+                        }
+                        crisp_ast::expr::StringPart::Expr(e) => {
+                            fmt.push_str("{}");
+                            args.push(emit_expr(ctx, e));
+                        }
+                    }
+                }
+                format!("format!(\"{fmt}\", {})", args.join(", "))
             }
-            s.push('"');
-            s
         }
         ExprKind::RawStr(s) => format!("{s:?}"),
         ExprKind::Ident(id) => ctx.const_read(&id.name).unwrap_or_else(|| id.name.clone()),
@@ -680,23 +779,34 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                     _ => {}
                 }
             }
+            let local_name = match &func.kind {
+                ExprKind::Ident(id) => id.name.as_str(),
+                _ => "",
+            };
             let arg_strs: Vec<_> = args
                 .iter()
                 .enumerate()
                 .map(|(i, a)| {
-                    let local = match &func.kind {
-                        ExprKind::Ident(id) => id.name.as_str(),
-                        _ => "",
-                    };
-                    if let Some(crate_name) = ctx.rust_crate_for(local)
-                        && ctx.rust_extern_vec_param(crate_name, local, i)
-                    {
-                        return format!("{}.as_slice()", emit_expr(ctx, a));
+                    if let Some(crate_name) = ctx.rust_crate_for(local_name) {
+                        if ctx.rust_extern_vec_param(crate_name, local_name, i) {
+                            return format!("{}.as_slice()", emit_expr(ctx, a));
+                        }
+                        if matches!(a.kind, ExprKind::Str(_) | ExprKind::RawStr(_)) {
+                            return emit_call_arg_for_test(ctx, a, OwnershipMode::Borrow);
+                        }
                     }
-                    emit_call_arg_for_test(ctx, a, ctx.ident_param_mode(local, i))
+                    emit_call_arg_for_test(ctx, a, ctx.ident_param_mode(local_name, i))
                 })
                 .collect();
-            format!("{}({})", callee, arg_strs.join(", "))
+            let call = format!("{}({})", callee, arg_strs.join(", "));
+            if !local_name.is_empty()
+                && ctx.rust_crate_for(local_name).is_none()
+                && ctx.fn_is_fallible(local_name)
+            {
+                format!("{call}.expect(\"crisp\")")
+            } else {
+                call
+            }
         }
         ExprKind::Binary { op, left, right } => {
             let op_str = match op {
@@ -717,11 +827,17 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                 crisp_ast::expr::BinaryOp::In => "in",
                 _ => "+",
             };
+            if matches!(op, crisp_ast::expr::BinaryOp::Concat) {
+                return format!(
+                    "format!(\"{{}}{{}}\", {}, {})",
+                    emit_expr(ctx, left),
+                    emit_expr(ctx, right)
+                );
+            }
             if matches!(op, crisp_ast::expr::BinaryOp::In) {
                 let rhs = right.as_ref();
                 if ctx
-                    .expr_tys
-                    .and_then(|m| m.get(&rhs.span))
+                    .expr_ty(rhs.span)
                     .is_some_and(|t| matches!(t, Ty::Named { name, .. } if name == "vec"))
                 {
                     return format!(
@@ -733,7 +849,7 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                 return format!(
                     "{}.contains({})",
                     emit_expr(ctx, right),
-                    emit_expr(ctx, left)
+                    emit_call_arg_for_test(ctx, left, OwnershipMode::Borrow)
                 );
             }
             if matches!(op, crisp_ast::expr::BinaryOp::Pow) {
@@ -852,8 +968,7 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                 .map(|e| emit_expr(ctx, e))
                 .unwrap_or_else(|| "__n".into());
             if ctx
-                .expr_tys
-                .and_then(|m| m.get(&expr.span))
+                .expr_ty(expr.span)
                 .is_some_and(|t| matches!(t, Ty::Str | Ty::StrSlice))
             {
                 format!(
@@ -987,6 +1102,7 @@ fn emit_call_arg_for_test(ctx: &HarnessCtx<'_>, expr: &Expr, mode: OwnershipMode
     match &expr.kind {
         // Copy scalars emit by value in CIR/Rust (Owned); do not borrow int/bool/char lits.
         ExprKind::Int(n) => n.to_string(),
+        ExprKind::UInt(n) => format!("{n}u128"),
         ExprKind::Float(f) => {
             let s = if f.fract() == 0.0 {
                 format!("{f}.0_f64")
@@ -1000,8 +1116,33 @@ fn emit_call_arg_for_test(ctx: &HarnessCtx<'_>, expr: &Expr, mode: OwnershipMode
             }
         }
         ExprKind::Bool(_) | ExprKind::Char(_) => emit_expr(ctx, expr),
-        // String literals already type as `&str` (same as emit_call_arg).
-        ExprKind::Str(_) | ExprKind::RawStr(_) => emit_expr(ctx, expr),
+        // String literals type as `&str`, while interpolated strings emit `format!(...)` (`String`).
+        ExprKind::Str(parts) => {
+            let has_interp = parts
+                .0
+                .iter()
+                .any(|p| matches!(p, crisp_ast::expr::StringPart::Expr(_)));
+            let emitted = emit_expr(ctx, expr);
+            if has_interp {
+                if matches!(mode, OwnershipMode::Borrow) {
+                    format!("&{emitted}")
+                } else {
+                    emitted
+                }
+            } else if matches!(mode, OwnershipMode::Owned) {
+                format!("{emitted}.to_string()")
+            } else {
+                emitted
+            }
+        }
+        ExprKind::RawStr(_) => {
+            let emitted = emit_expr(ctx, expr);
+            if matches!(mode, OwnershipMode::Owned) {
+                format!("{emitted}.to_string()")
+            } else {
+                emitted
+            }
+        }
         _ => {
             let inner = emit_expr(ctx, expr);
             if matches!(mode, OwnershipMode::MutBorrow) {

@@ -9,6 +9,20 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-28
+
+### Fixed
+
+- `std.json`: `get_index(v, i)` no longer emits an extra closing `)` or borrows the integer index (#218).
+- Ownership: records passed repeatedly or inside `while`/`for` loops borrow for read-only field access and auto-clone when moved by value (#219).
+- Multi-module emit: expression types are now keyed per module, preventing cross-file span collisions from dropping `&` on `vec<str>[i]` arguments (#220).
+- `crisp test`: calls to functions returning a `str` parameter convert string literals with `.to_string()` when owned (#221).
+- `crisp test`: string interpolation and `++` inside `test` blocks lower to `format!(...)` in both `main.crp` and submodules (#222).
+- Type checker: unannotated record field access prefers structs visible in the current module before falling back across modules, avoiding false E0043 ambiguity with private records in other modules (#223).
+- Error pass and `crisp test`: lowercase `catch e -> ...` bindings absorb all errors so handled functions return their declared type instead of `Result`, and submodule `test` blocks re-import Crisp `use` helpers (#224).
+- Constants: module-level integer literals above `i64::MAX` emit as `const NAME: u128` instead of `LazyLock<u128>` (#225).
+- `std.process`: `run` and `run_capped` capture `stderr` and decode non-UTF-8 output lossily instead of returning `none` (#226).
+
 ## [1.16.0] - 2026-12-19
 
 ### Added

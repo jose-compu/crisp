@@ -287,8 +287,12 @@ pub fn try_emit_stdlib_call(
             let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
             let _ = write!(out, ").get((");
-            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
-            let _ = write!(out, ") as usize)).cloned()");
+            let idx_expr = match &args[1].expr {
+                CirExpr::Borrow { expr, .. } => expr.as_ref(),
+                other => other,
+            };
+            emit_expr(out, idx_expr, current_module, map);
+            let _ = write!(out, ") as usize).cloned()");
             true
         }
         "__crisp_json_as_str" if !args.is_empty() => {
@@ -572,22 +576,34 @@ fn __crisp_run_cmd(cmd: &str, args: &[String], cap: Option<usize>) -> Option<ser
         .stderr(Stdio::piped())
         .spawn()
         .ok()?;
+    let stderr_handle = child.stderr.take().map(|mut pipe| {{
+        std::thread::spawn(move || {{
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            String::from_utf8_lossy(&buf).into_owned()
+        }})
+    }});
     let mut stdout = String::new();
-  if let Some(mut pipe) = child.stdout.take() {{
+    if let Some(mut pipe) = child.stdout.take() {{
         if let Some(n) = cap {{
-            let mut buf = vec![0u8; n];
-            let read = pipe.read(&mut buf).unwrap_or(0);
-            stdout.push_str(&String::from_utf8_lossy(&buf[..read]));
+            let mut buf = Vec::new();
+            let _ = pipe.take(n as u64).read_to_end(&mut buf);
+            stdout.push_str(&String::from_utf8_lossy(&buf));
             let _ = child.kill();
         }} else {{
-            pipe.read_to_string(&mut stdout).ok()?;
+            let mut buf = Vec::new();
+            pipe.read_to_end(&mut buf).ok()?;
+            stdout.push_str(&String::from_utf8_lossy(&buf));
         }}
     }}
     let status = child.wait().ok()?;
+    let stderr = stderr_handle
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
     Some(serde_json::json!({{
         "status": status.code().unwrap_or(-1),
         "stdout": stdout,
-        "stderr": ""
+        "stderr": stderr
     }}))
 }}
 "#

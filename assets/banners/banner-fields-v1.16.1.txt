@@ -1,0 +1,5 @@
+headline: Multi-module test, catch, and stdlib bugfix patch
+benefit1: fix catch return types and cross-module crisp test imports
+benefit2: keep record reuse, vec<str>[i] borrows, and u128 consts clean
+benefit3: capture process stderr, non-UTF-8 stdout, and JSON get_index
+tagline: Crisp Programming Language · v1.16.1

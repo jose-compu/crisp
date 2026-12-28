@@ -151,6 +151,8 @@ pub struct TypedCrate {
     pub warnings: Vec<crate::warning::TypeWarning>,
     /// Instantiated types of selected exprs (calls, array lits) for CIR emit (#119).
     pub expr_tys: HashMap<Span, Ty>,
+    /// Per-module expression types to avoid cross-file Span collisions (#220).
+    pub expr_tys_by_module: BTreeMap<String, HashMap<Span, Ty>>,
     /// `extern rust crate { item(...) }` signatures (#116 / #153).
     pub rust_externs: Vec<RustExternSig>,
     /// Module-level constants: `module::NAME` → type (#185).
@@ -176,6 +178,14 @@ pub struct RustExternSig {
 }
 
 impl TypedCrate {
+    /// Look up the inferred type of an expression in `module` at `span` (#220).
+    pub fn expr_ty_in(&self, module: &str, span: Span) -> Option<&Ty> {
+        self.expr_tys_by_module
+            .get(module)
+            .and_then(|m| m.get(&span))
+            .or_else(|| self.expr_tys.get(&span))
+    }
+
     pub fn rust_call_fallible(&self, crate_name: &str, item: &str) -> bool {
         rust_import_returns_result(crate_name, item)
             || self
@@ -234,6 +244,7 @@ pub struct TypeChecker {
     coercions: Vec<NumericCoercion>,
     warnings: Vec<crate::warning::TypeWarning>,
     expr_tys: HashMap<Span, Ty>,
+    expr_tys_by_module: BTreeMap<String, HashMap<Span, Ty>>,
     fn_vec_tys: Vec<(Span, Ty)>,
     extern_rust: BTreeMap<(String, String), RustExternSig>,
     undeclared_rust: BTreeMap<String, (String, String)>,
@@ -246,6 +257,10 @@ pub struct TypeChecker {
     literal_consts: BTreeSet<String>,
     /// Local names in `imported` that are constants of another module (#185).
     imported_consts: BTreeSet<String>,
+    /// Struct name -> defining module path (#223).
+    struct_modules: BTreeMap<String, String>,
+    /// Type names imported via `use` into `current_module` (#223).
+    imported_types: BTreeSet<String>,
     /// Rust crates to inject into emitted `Cargo.toml` (#184 / #191).
     inject_rust_deps: BTreeSet<String>,
     /// `regex("literal")` hoists (`id`, pattern) for `LazyLock` emit (#184).
@@ -288,6 +303,18 @@ impl TypeChecker {
             .iter()
             .map(|(s, t)| (*s, checker.ctx.apply(t)))
             .collect();
+        let expr_tys_by_module = checker
+            .expr_tys_by_module
+            .iter()
+            .map(|(m, map)| {
+                (
+                    m.clone(),
+                    map.iter()
+                        .map(|(s, t)| (*s, checker.ctx.apply(t)))
+                        .collect(),
+                )
+            })
+            .collect();
         Ok(TypedCrate {
             signatures: checker.signatures,
             inherent_methods: checker.inherent_methods,
@@ -296,6 +323,7 @@ impl TypeChecker {
             coercions: checker.coercions,
             warnings: checker.warnings,
             expr_tys,
+            expr_tys_by_module,
             rust_externs: checker.extern_rust.into_values().collect(),
             consts: checker
                 .consts
@@ -334,6 +362,7 @@ impl TypeChecker {
             coercions: Vec::new(),
             warnings: Vec::new(),
             expr_tys: HashMap::new(),
+            expr_tys_by_module: BTreeMap::new(),
             fn_vec_tys: Vec::new(),
             extern_rust: BTreeMap::new(),
             undeclared_rust: BTreeMap::new(),
@@ -342,6 +371,8 @@ impl TypeChecker {
             consts: BTreeMap::new(),
             literal_consts: BTreeSet::new(),
             imported_consts: BTreeSet::new(),
+            struct_modules: BTreeMap::new(),
+            imported_types: BTreeSet::new(),
             inject_rust_deps: BTreeSet::new(),
             regex_statics: Vec::new(),
             regex_statics_by_module: BTreeMap::new(),
@@ -647,6 +678,8 @@ impl TypeChecker {
                         }
                     }
                     self.structs.insert(td.name.name.clone(), field_map);
+                    self.struct_modules
+                        .insert(td.name.name.clone(), module.to_string());
                     self.env.insert(
                         td.name.name.clone(),
                         scheme(Ty::Named {
@@ -805,9 +838,10 @@ impl TypeChecker {
     /// references and cycles surface as unknown names.
     fn collect_const_types(&mut self, module: &str, file: &SourceFile) -> Result<(), TypeError> {
         let saved_mod = std::mem::replace(&mut self.current_module, module.to_string());
-        let (imports, imported_consts) = self.collect_crisp_imports(file);
+        let (imports, imported_consts, imported_types) = self.collect_crisp_imports(file);
         let saved_imp = std::mem::replace(&mut self.imported, imports);
         let saved_consts = std::mem::replace(&mut self.imported_consts, imported_consts);
+        let saved_types = std::mem::replace(&mut self.imported_types, imported_types);
         let result = (|| {
             for item in &file.items {
                 let Item::Const(c) = item else {
@@ -831,6 +865,7 @@ impl TypeChecker {
         self.current_module = saved_mod;
         self.imported = saved_imp;
         self.imported_consts = saved_consts;
+        self.imported_types = saved_types;
         result
     }
 
@@ -981,9 +1016,10 @@ impl TypeChecker {
 
     fn check_module(&mut self, module: &str, file: &SourceFile) -> Result<(), TypeError> {
         let saved_mod = std::mem::replace(&mut self.current_module, module.to_string());
-        let (imports, imported_consts) = self.collect_crisp_imports(file);
+        let (imports, imported_consts, imported_types) = self.collect_crisp_imports(file);
         let saved_imp = std::mem::replace(&mut self.imported, imports);
         let saved_consts = std::mem::replace(&mut self.imported_consts, imported_consts);
+        let saved_types = std::mem::replace(&mut self.imported_types, imported_types);
         let result = (|| {
             for item in &file.items {
                 match item {
@@ -999,12 +1035,17 @@ impl TypeChecker {
         self.current_module = saved_mod;
         self.imported = saved_imp;
         self.imported_consts = saved_consts;
+        self.imported_types = saved_types;
         result
     }
 
-    fn collect_crisp_imports(&self, file: &SourceFile) -> (TypeEnv, BTreeSet<String>) {
+    fn collect_crisp_imports(
+        &self,
+        file: &SourceFile,
+    ) -> (TypeEnv, BTreeSet<String>, BTreeSet<String>) {
         let mut env = TypeEnv::new();
         let mut consts = BTreeSet::new();
+        let mut types = BTreeSet::new();
         for item in &file.items {
             let Item::Use(u) = item else {
                 continue;
@@ -1021,6 +1062,9 @@ impl TypeChecker {
             if let Some(imports) = &u.imports {
                 for imp in imports {
                     let local = imp.alias.as_ref().unwrap_or(&imp.name).name.clone();
+                    if self.structs.contains_key(&imp.name.name) {
+                        types.insert(imp.name.name.clone());
+                    }
                     let q = format!("{}::{}", path, imp.name.name);
                     if let Some(s) = self.env.get(&q) {
                         if self.consts.contains_key(&q) {
@@ -1041,9 +1085,14 @@ impl TypeChecker {
                         env.insert(bare.to_string(), s.clone());
                     }
                 }
+                for (sname, smod) in &self.struct_modules {
+                    if smod == &path {
+                        types.insert(sname.clone());
+                    }
+                }
             }
         }
-        (env, consts)
+        (env, consts, types)
     }
 
     /// Env used to decide which holes may be named now. Skip this item (its own
@@ -1814,7 +1863,11 @@ impl TypeChecker {
             },
             ExprKind::Cast { expr: inner, ty } => self.infer_cast(env, expr.span, inner, ty),
             ExprKind::Binary { op, left, right } => self.infer_binary(env, *op, left, right),
-            ExprKind::StructLit { name, fields } => self.check_struct_lit(env, name, fields),
+            ExprKind::StructLit { name, fields } => {
+                let ty = self.check_struct_lit(env, name, fields)?;
+                self.record_expr_ty(expr.span, ty.clone());
+                Ok(ty)
+            }
             ExprKind::ObjectLit { fields } => {
                 let ty = self.check_object_lit(env, fields, expr.span)?;
                 self.record_expr_ty(expr.span, ty.clone());
@@ -2598,12 +2651,28 @@ impl TypeChecker {
         // this field, constrain the var to that struct (issue #12).
         // Exclude shapes — they are constraints, not concrete constructors.
         if let Ty::Var(v) = base {
-            let mut candidates: Vec<(&String, &Ty)> = self
+            let visible: Vec<(&String, &Ty)> = self
                 .structs
                 .iter()
                 .filter(|(name, _)| !self.shapes.contains(*name))
+                .filter(|(name, _)| {
+                    self.struct_modules
+                        .get(*name)
+                        .map(|m| m == &self.current_module)
+                        .unwrap_or(true)
+                        || self.imported_types.contains(*name)
+                })
                 .filter_map(|(name, fields)| fields.get(field).map(|ty| (name, ty)))
                 .collect();
+            let mut candidates = if !visible.is_empty() {
+                visible
+            } else {
+                self.structs
+                    .iter()
+                    .filter(|(name, _)| !self.shapes.contains(*name))
+                    .filter_map(|(name, fields)| fields.get(field).map(|ty| (name, ty)))
+                    .collect()
+            };
             candidates.sort_by(|a, b| a.0.cmp(b.0));
             match candidates.as_slice() {
                 [(name, field_ty)] => {
@@ -2936,6 +3005,10 @@ impl TypeChecker {
         if matches!(&ty, Ty::Named { name, .. } if name == "vec") {
             self.fn_vec_tys.push((span, ty.clone()));
         }
+        self.expr_tys_by_module
+            .entry(self.current_module.clone())
+            .or_default()
+            .insert(span, ty.clone());
         self.expr_tys.insert(span, ty);
     }
 
@@ -2953,6 +3026,21 @@ impl TypeChecker {
                         args: vec![],
                     },
                 );
+            }
+        }
+        if let Some(mod_map) = self.expr_tys_by_module.get_mut(&self.current_module) {
+            for ty in mod_map.values_mut() {
+                *ty = self.ctx.apply(ty);
+                for (v, name) in vars.iter().zip(names) {
+                    *ty = substitute_var(
+                        ty,
+                        *v,
+                        &Ty::Named {
+                            name: name.clone(),
+                            args: vec![],
+                        },
+                    );
+                }
             }
         }
     }
@@ -4060,7 +4148,11 @@ fn shift_amount(expr: &Expr) -> Option<u64> {
 
 fn is_literal_const(expr: &Expr) -> bool {
     match &expr.kind {
-        ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::RawStr(_) => true,
+        ExprKind::Int(_)
+        | ExprKind::UInt(_)
+        | ExprKind::Float(_)
+        | ExprKind::Bool(_)
+        | ExprKind::RawStr(_) => true,
         ExprKind::Str(parts) => parts.0.iter().all(|p| matches!(p, StringPart::Lit(_))),
         ExprKind::Unary {
             op: UnaryOp::Neg,

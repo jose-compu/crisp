@@ -595,6 +595,7 @@ fn resolve_std_prelude_module(
     name: &str,
     args: &[Expr],
     typed: &TypedCrate,
+    module: &str,
     default: String,
 ) -> String {
     match name {
@@ -602,7 +603,7 @@ fn resolve_std_prelude_module(
             let Some(arg) = args.first() else {
                 return default;
             };
-            let Some(ty) = typed.expr_tys.get(&arg.span) else {
+            let Some(ty) = typed.expr_ty_in(module, arg.span) else {
                 // Ambiguous `len` / `push`: default vec (json only when typed as json).
                 return "std.vec".into();
             };
@@ -613,7 +614,7 @@ fn resolve_std_prelude_module(
             }
         }
         "get" if args.len() == 2 => {
-            let Some(ty) = typed.expr_tys.get(&args[0].span) else {
+            let Some(ty) = typed.expr_ty_in(module, args[0].span) else {
                 return "std.vec".into();
             };
             if crisp_typeck::is_json_ty(ty) {
@@ -700,10 +701,9 @@ impl<'a> LowerCtx<'a> {
         self
     }
 
-    fn expr_ty(&self, typed: &TypedCrate, span: Span) -> Option<CirTy> {
+    fn expr_ty(&self, typed: &TypedCrate, module: &str, span: Span) -> Option<CirTy> {
         typed
-            .expr_tys
-            .get(&span)
+            .expr_ty_in(module, span)
             .map(|t| CirTy::from_ty(&subst_named(t, self.mono_subst)))
     }
 }
@@ -1361,7 +1361,7 @@ fn lower_expr_raw(
                 ty: locals
                     .get(&id.name)
                     .cloned()
-                    .or_else(|| typed.expr_tys.get(&expr.span).map(CirTy::from_ty))
+                    .or_else(|| typed.expr_ty_in(module, expr.span).map(CirTy::from_ty))
                     .unwrap_or(CirTy::Error),
                 span: expr.span,
             }
@@ -1471,8 +1471,7 @@ fn lower_expr_raw(
                 };
             }
             let field_ty = typed
-                .expr_tys
-                .get(&expr.span)
+                .expr_ty_in(module, expr.span)
                 .map(CirTy::from_ty)
                 .unwrap_or(CirTy::Error);
             // Borrowed params (`&T`) cannot move fields out; clone (issue #12).
@@ -1816,6 +1815,7 @@ fn lower_expr_raw(
                     &id.name,
                     args,
                     typed,
+                    module,
                     default_callee_module.clone(),
                 );
                 let key = format!("{preview_callee_module}::{}", id.name);
@@ -1830,7 +1830,7 @@ fn lower_expr_raw(
                         .map(|s| s.fallible)
                         .unwrap_or(false);
                 let ret_ty = ctx
-                    .expr_ty(typed, expr.span)
+                    .expr_ty(typed, module, expr.span)
                     .or_else(|| typed.signatures.get(&key).map(|s| CirTy::from_ty(&s.ret)))
                     .unwrap_or(CirTy::Unit);
                 let callee_osig = ownership.signatures.get(&key);
@@ -1871,8 +1871,8 @@ fn lower_expr_raw(
                             && preview_callee_module == "std.vec"
                         {
                             OwnershipMode::MutBorrow
-                        } else if (id.name == "push" && i == 1)
-                            || callee_param_is_copy_generic(typed, &id.name, i)
+                        } else if (matches!(id.name.as_str(), "push" | "get_index") && i == 1)
+                            || callee_param_is_copy_generic(typed, &key, i)
                             || matches!(lowered, E::Lambda { .. })
                             || matches!(cir_expr_value_ty(&lowered), Some(CirTy::Fn { .. }))
                             || rust_extern_param_is_copy(typed, &key, i)
@@ -1921,7 +1921,13 @@ fn lower_expr_raw(
                 let callee_module = resolve_std_prelude_module_cir(
                     &id.name,
                     &call_args,
-                    resolve_std_prelude_module(&id.name, args, typed, default_callee_module),
+                    resolve_std_prelude_module(
+                        &id.name,
+                        args,
+                        typed,
+                        module,
+                        default_callee_module,
+                    ),
                 );
                 return E::Call {
                     callee: id.name.clone(),
@@ -1975,10 +1981,12 @@ fn lower_expr_raw(
             }
         }
         ExprKind::ObjectLit { fields } => {
-            let ty = ctx.expr_ty(typed, expr.span).unwrap_or(CirTy::Named {
-                name: "serde_json::Value".into(),
-                args: vec![],
-            });
+            let ty = ctx
+                .expr_ty(typed, module, expr.span)
+                .unwrap_or(CirTy::Named {
+                    name: "serde_json::Value".into(),
+                    args: vec![],
+                });
             E::ObjectLit {
                 fields: fields
                     .iter()
@@ -2354,7 +2362,9 @@ fn lower_expr_raw(
             }
         }
         ExprKind::Index { base, index } => {
-            let ty = ctx.expr_ty(typed, expr.span).unwrap_or(CirTy::Error);
+            let ty = ctx
+                .expr_ty(typed, module, expr.span)
+                .unwrap_or(CirTy::Error);
             E::Index {
                 base: Box::new(lower_expr(
                     base,
@@ -2385,7 +2395,9 @@ fn lower_expr_raw(
             }
         }
         ExprKind::Slice { base, lo, hi } => {
-            let ty = ctx.expr_ty(typed, expr.span).unwrap_or(CirTy::Error);
+            let ty = ctx
+                .expr_ty(typed, module, expr.span)
+                .unwrap_or(CirTy::Error);
             E::Slice {
                 base: Box::new(lower_expr(
                     base,
@@ -2585,7 +2597,7 @@ fn lower_expr_raw(
             );
             let body_e = wrap_closure_body(body_e, expr.span);
             let ret = ctx
-                .expr_ty(typed, expr.span)
+                .expr_ty(typed, module, expr.span)
                 .or_else(|| cir_expr_value_ty(&body_e))
                 .unwrap_or(CirTy::Error);
             let ptys: Vec<CirTy> = params.iter().map(|_| CirTy::Error).collect();
@@ -2600,10 +2612,12 @@ fn lower_expr_raw(
             }
         }
         ExprKind::Array(elems) => {
-            let ty = ctx.expr_ty(typed, expr.span).unwrap_or(CirTy::Named {
-                name: "vec".into(),
-                args: vec![CirTy::Int],
-            });
+            let ty = ctx
+                .expr_ty(typed, module, expr.span)
+                .unwrap_or(CirTy::Named {
+                    name: "vec".into(),
+                    args: vec![CirTy::Int],
+                });
             E::Array {
                 elems: elems
                     .iter()
@@ -2638,7 +2652,7 @@ fn vec_elem_cir_ty(
     fn_modules: &BTreeMap<String, String>,
     mono_subst: &BTreeMap<String, Ty>,
 ) -> Option<CirTy> {
-    if let Some(ty) = typed.expr_tys.get(&iter.span)
+    if let Some(ty) = typed.expr_ty_in(module, iter.span)
         && let CirTy::Named { name, args } = CirTy::from_ty(&subst_named(ty, mono_subst))
         && name == "vec"
     {
@@ -2671,7 +2685,7 @@ fn infer_expr_ty(
         ExprKind::Ident(id) => locals
             .get(&id.name)
             .cloned()
-            .or_else(|| typed.expr_tys.get(&expr.span).map(CirTy::from_ty))
+            .or_else(|| typed.expr_ty_in(module, expr.span).map(CirTy::from_ty))
             .unwrap_or(CirTy::Error),
         ExprKind::Str(_) | ExprKind::RawStr(_) => CirTy::Str,
         ExprKind::Int(_) => CirTy::Int,
@@ -2854,12 +2868,11 @@ fn sig_param_is_impl_self(sig: &InferredSig, i: usize) -> bool {
     matches!(ty, Ty::Named { name, args } if args.is_empty() && name == impl_ty)
 }
 
-fn callee_param_is_copy_generic(typed: &TypedCrate, fname: &str, i: usize) -> bool {
+fn callee_param_is_copy_generic(typed: &TypedCrate, key: &str, i: usize) -> bool {
     typed
         .signatures
-        .values()
-        .find(|s| s.name == fname && s.impl_ty.is_none())
-        .is_some_and(|sig| sig_param_is_copy_generic(sig, i))
+        .get(key)
+        .is_some_and(|sig| sig.impl_ty.is_none() && sig_param_is_copy_generic(sig, i))
 }
 
 fn rust_extern_param_is_copy(typed: &TypedCrate, key: &str, i: usize) -> bool {

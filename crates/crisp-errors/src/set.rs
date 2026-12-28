@@ -51,7 +51,14 @@ pub fn catch_handled_set(arms: &[crisp_ast::expr::CatchArm]) -> ErrorSet {
             PatKind::Wildcard => {
                 return ErrorSet::from_iter(["*".into()]);
             }
-            PatKind::Ident(id) if id.name == "_" => {
+            PatKind::Ident(id)
+                if id.name == "_"
+                    || id
+                        .name
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_ascii_lowercase()) =>
+            {
                 return ErrorSet::from_iter(["*".into()]);
             }
             PatKind::Ident(id) => {

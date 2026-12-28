@@ -1,0 +1,11 @@
+Crisp v1.16.1 is out. This patch fixes nine compiler, test harness, and stdlib bugs found while porting lacan-scan's Rust shim to Crisp:
+
+- Error handling & tests: `catch e -> ...` now absorbs all errors so handled functions return their declared type instead of `Result`, submodule `crisp test` blocks re-import Crisp `use` helpers, and `test` blocks lower string interpolation, `++`, and owned `str` parameters cleanly.
+- Ownership & multi-module emit: expression types are now keyed per module (fixing cross-file span collisions on `vec<str>[i]` borrows), records can be passed repeatedly and inside loops without E0382 moves, and private records in other modules no longer trigger E0043 field ambiguity.
+- Stdlib & constants: `std.json` `get_index` emits valid Rust, `std.process` `run`/`run_capped` capture `stderr` and handle non-UTF-8 stdout without returning `none`, and integer constants above `i64::MAX` emit as `const NAME: u128`.
+
+Install or upgrade with `cargo install crisp-lang --locked`.
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.16.1
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

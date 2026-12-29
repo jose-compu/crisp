@@ -1,4 +1,4 @@
-# Crisp full reference for LLMs (v1.16.1)
+# Crisp full reference for LLMs (v1.17.0)
 
 > Short summary: https://crisp-lang.org/llms.txt · Agents page: https://crisp-lang.org/agents.html · Repo AGENTS.md: https://github.com/jose-compu/crisp/blob/main/AGENTS.md
 
@@ -33,11 +33,11 @@ Crisp is for engineers and coding agents who want systems code without Rust cere
 
 Types in user source use Crisp names: `int`, `float`, `str`, `bool`, `char`, `vec<T>`, `json`, fixed-width ints, `?T`, not Rust `i64` / `String` in everyday code.
 
-## Prelude and std (compiler-injected, v1.16.1)
+## Prelude and std (compiler-injected, v1.17.0)
 
-**Types:** `int`, `uint`, `float`, `bool`, `char`, `str`, `json`, `Never`, `vec`, `map`, `set`, `u8`..`u128`, `i8`..`i128`, `Option`, `Result`.
+**Types:** `int`, `uint`, `float`, `bool`, `char`, `str`, `json`, `bytes`, `Never`, `vec`, `map`, `set`, `u8`..`u128`, `i8`..`i128`, `Option`, `Result`.
 
-**Fns (sample):** `print`, `log`, `assert_eq`, `some`, `none`, `hex`; math `exp`, `sin`, `cos`, `tanh`, `sqrt`; `env_var`, `env_or`, `cwd`, `pkg_version`; `read_to_string`, `fs_write`, `create_dir_all`, `walk`, `metadata`; `path_join`, `path_parent`, `path_is_file`, `path_is_dir`, `basename`, `dirname`, `extension`, `strip_prefix`, `canonicalize`, `normalize_slashes`; `argv`, `exit`, `eprint`, `run`, `run_capped`; `stdin_line`, `sleep_ms`, `parse_ip`; string/vec helpers (`contains`, `find`, `sort`, `join`, …); `std.json` (`parse_json`, `get`, `set`, `push`, …); `std.regex`, `std.char`.
+**Fns (sample):** `print`, `log`, `assert_eq`, `some`, `none`, `hex`; math `exp`, `sin`, `cos`, `tanh`, `sqrt`; `env_var`, `env_or`, `cwd`, `pkg_version`; `read_to_string`, `fs_write`, `create_dir_all`, `walk`, `metadata`; `path_join`, `path_parent`, `path_is_file`, `path_is_dir`, `basename`, `dirname`, `extension`, `strip_prefix`, `canonicalize`, `normalize_slashes`; `argv`, `exit`, `eprint`, `run`, `run_capped`; `stdin_line`, `sleep_ms`, `parse_ip`; string/vec helpers (`contains`, `find`, `sort`, `join`, …); `std.json` (`parse_json`, `get`, `set`, `push`, …); `parse_toml`, `parse_yaml` (→ `?json`); `std.bytes` (`bytes`, `read_bytes`, `bytes_of`, `utf8`, `utf8_lossy`, `u16_le`..`u64_be`, `base64_encode`/`base64_decode`, `hex_encode`/`hex_decode`, `starts_with_bytes`, `find_bytes`); `std.regex`, `std.char`.
 
 **Traits:** `Show`, `Eq`, `Ord`, `Add`, `Sub`, `Mul`, `Div` (methods `.show()`, `.equal()`, `.compare()`).
 
@@ -87,6 +87,7 @@ Implication: an agent that authors `.crp` instead of the emitted Rust spends ~1.
 - Treat the draft spec as fully implemented — see [limitations](https://crisp-lang.org/limitations.html)
 
 v1.15.0: bitwise ops and fixed-width ints (`u8`..`u128`, `i8`..`i128`, `&&&`/`<<`/`>>`, wrapping `+%`); char literals and `std.char`; `std.regex` with hoisted literals (E0102); `std.json` read/update (`parse_json`, `get`, `set`, `push`, …); `walk` / path helpers (no symlink follow); `argv`, `exit`, `run` (#186–#191, #189, #190, #169); E0100–E0102.
+v1.17.0: parse_toml / parse_yaml return ?json (anchors and merge keys resolved; malformed input, alias bombs, and inputs over 16 MiB give none); bytes type (vec<u8>) with capped read_bytes (regular files only), u16_le..u64_be readers returning none out of bounds, utf8 / utf8_lossy, base64 and hex codecs, starts_with_bytes / find_bytes; bare none types as ?T (#192, #188).
 v1.16.1: JSON get_index, record reuse and loop auto-clone, per-module expr types, crisp test interp/concat/owned-str/submodule imports, infallible catch e, u128 consts, std.process stderr and non-UTF-8 stdout (#218-#226).
 v1.16.0: submodule and crisp test emit fixes; regex_find, captures, match_line; JSON keys/values/get_index and typed accessors; walk_excluding and file_info; char_len, byte_len, open slices (#209-#216).
 v1.15.1 patch: regex/vec/json/exit/print emit fixes; MSRV 1.88.

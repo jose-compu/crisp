@@ -448,7 +448,51 @@ pub fn try_emit_stdlib_call(
             let _ = write!(out, ") as usize))");
             true
         }
+        "__crisp_read_bytes" | "__crisp_u16_le" | "__crisp_u32_le" | "__crisp_u64_le"
+        | "__crisp_u16_be" | "__crisp_u32_be" | "__crisp_u64_be"
+            if args.len() >= 2 =>
+        {
+            let _ = write!(out, "{path}(&(");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(out, "), (");
+            emit_int_arg(out, &args[1].expr, current_module, map);
+            let _ = write!(out, ") as i64)");
+            true
+        }
+        "__crisp_starts_with_bytes" | "__crisp_find_bytes" if args.len() >= 2 => {
+            let _ = write!(out, "{path}(&(");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(out, "), &(");
+            emit_call_arg(out, &args[1].expr, args[1].mode, current_module, map);
+            let _ = write!(out, "))");
+            true
+        }
+        "__crisp_parse_toml"
+        | "__crisp_parse_yaml"
+        | "__crisp_bytes_of"
+        | "__crisp_utf8"
+        | "__crisp_utf8_lossy"
+        | "__crisp_base64_encode"
+        | "__crisp_base64_decode"
+        | "__crisp_hex_encode"
+        | "__crisp_hex_decode"
+            if !args.is_empty() =>
+        {
+            let _ = write!(out, "{path}(&(");
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+            let _ = write!(out, "))");
+            true
+        }
         _ => false,
+    }
+}
+
+/// Integer argument passed by value even when lowered as a borrow (#188).
+fn emit_int_arg(out: &mut String, expr: &CirExpr, current_module: &str, map: &mut EmitSourceMap) {
+    if let CirExpr::Borrow { expr: inner, .. } = expr {
+        emit_expr(out, inner, current_module, map);
+    } else {
+        emit_expr(out, expr, current_module, map);
     }
 }
 
@@ -562,6 +606,18 @@ fn __crisp_walk_dir(root: &str, exclude: &[String]) -> Vec<String> {{
 }}
 "#
     );
+    if cir.bytes_used
+        || cir.inject_rust_deps.contains("toml")
+        || cir.inject_rust_deps.contains("serde_yaml_ng")
+    {
+        s.push_str(BYTES_SUPPORT);
+    }
+    if cir.inject_rust_deps.contains("toml") {
+        s.push_str(TOML_SUPPORT);
+    }
+    if cir.inject_rust_deps.contains("serde_yaml_ng") {
+        s.push_str(YAML_SUPPORT);
+    }
     if cir.inject_rust_deps.contains("serde_json") {
         let _ = writeln!(
             s,
@@ -611,3 +667,294 @@ fn __crisp_run_cmd(cmd: &str, args: &[String], cap: Option<usize>) -> Option<ser
     }
     s
 }
+
+const BYTES_SUPPORT: &str = r#"
+/// Largest TOML / YAML document `parse_toml` / `parse_yaml` accept (#192).
+#[allow(dead_code)]
+const __CRISP_CONFIG_TEXT_CAP: usize = 16 * 1024 * 1024;
+
+#[allow(dead_code)]
+fn __crisp_read_bytes(path: &str, cap: i64) -> Option<Vec<u8>> {
+    use std::io::Read;
+    if cap < 0 {
+        return None;
+    }
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.file_type().is_file() {
+        return None;
+    }
+    let want = usize::try_from(meta.len().min(cap as u64)).ok()?;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut buf = vec![0u8; want];
+    let mut n = 0usize;
+    while n < want {
+        match file.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return None,
+        }
+    }
+    buf.truncate(n);
+    Some(buf)
+}
+
+#[allow(dead_code)]
+fn __crisp_bytes_of(s: &str) -> Vec<u8> {
+    s.as_bytes().to_vec()
+}
+
+#[allow(dead_code)]
+fn __crisp_utf8(b: &[u8]) -> Option<String> {
+    std::str::from_utf8(b).ok().map(|s| s.to_string())
+}
+
+#[allow(dead_code)]
+fn __crisp_utf8_lossy(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).into_owned()
+}
+
+#[allow(dead_code)]
+fn __crisp_starts_with_bytes<N: AsRef<[u8]> + ?Sized>(b: &[u8], needle: &N) -> bool {
+    b.starts_with(needle.as_ref())
+}
+
+#[allow(dead_code)]
+fn __crisp_find_bytes<N: AsRef<[u8]> + ?Sized>(b: &[u8], needle: &N) -> Option<i64> {
+    let n = needle.as_ref();
+    if n.is_empty() {
+        return Some(0);
+    }
+    if n.len() > b.len() {
+        return None;
+    }
+    b.windows(n.len()).position(|w| w == n).map(|i| i as i64)
+}
+
+#[allow(dead_code)]
+fn __crisp_read_uint(b: &[u8], off: i64, width: usize, little: bool) -> Option<i64> {
+    let off = usize::try_from(off).ok()?;
+    let end = off.checked_add(width)?;
+    let s = b.get(off..end)?;
+    let mut v: u64 = 0;
+    if little {
+        for (i, x) in s.iter().enumerate() {
+            v |= (*x as u64) << (8 * i);
+        }
+    } else {
+        for x in s {
+            v = (v << 8) | *x as u64;
+        }
+    }
+    i64::try_from(v).ok()
+}
+
+#[allow(dead_code)]
+fn __crisp_u16_le(b: &[u8], off: i64) -> Option<i64> {
+    __crisp_read_uint(b, off, 2, true)
+}
+
+#[allow(dead_code)]
+fn __crisp_u32_le(b: &[u8], off: i64) -> Option<i64> {
+    __crisp_read_uint(b, off, 4, true)
+}
+
+#[allow(dead_code)]
+fn __crisp_u64_le(b: &[u8], off: i64) -> Option<i64> {
+    __crisp_read_uint(b, off, 8, true)
+}
+
+#[allow(dead_code)]
+fn __crisp_u16_be(b: &[u8], off: i64) -> Option<i64> {
+    __crisp_read_uint(b, off, 2, false)
+}
+
+#[allow(dead_code)]
+fn __crisp_u32_be(b: &[u8], off: i64) -> Option<i64> {
+    __crisp_read_uint(b, off, 4, false)
+}
+
+#[allow(dead_code)]
+fn __crisp_u64_be(b: &[u8], off: i64) -> Option<i64> {
+    __crisp_read_uint(b, off, 8, false)
+}
+
+#[allow(dead_code)]
+const __CRISP_B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+#[allow(dead_code)]
+fn __crisp_base64_encode(b: &[u8]) -> String {
+    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
+    for chunk in b.chunks(3) {
+        let n = match chunk.len() {
+            3 => (chunk[0] as u32) << 16 | (chunk[1] as u32) << 8 | chunk[2] as u32,
+            2 => (chunk[0] as u32) << 16 | (chunk[1] as u32) << 8,
+            _ => (chunk[0] as u32) << 16,
+        };
+        out.push(__CRISP_B64[(n >> 18 & 63) as usize] as char);
+        out.push(__CRISP_B64[(n >> 12 & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(__CRISP_B64[(n >> 6 & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(__CRISP_B64[(n & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+#[allow(dead_code)]
+fn __crisp_base64_decode(s: &str) -> Option<Vec<u8>> {
+    let raw = s.as_bytes();
+    let body = match raw {
+        [rest @ .., b'=', b'='] => rest,
+        [rest @ .., b'='] => rest,
+        _ => raw,
+    };
+    if body.len() % 4 == 1 || (body.len() != raw.len() && raw.len() % 4 != 0) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(body.len() / 4 * 3 + 2);
+    let mut acc: u32 = 0;
+    let mut bits = 0u32;
+    for c in body {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => return None,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    if acc != 0 {
+        return None;
+    }
+    Some(out)
+}
+
+#[allow(dead_code)]
+fn __crisp_hex_encode(b: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(b.len() * 2);
+    for x in b {
+        out.push(HEX[(x >> 4) as usize] as char);
+        out.push(HEX[(x & 15) as usize] as char);
+    }
+    out
+}
+
+#[allow(dead_code)]
+fn __crisp_hex_decode(s: &str) -> Option<Vec<u8>> {
+    let raw = s.as_bytes();
+    if raw.len() % 2 != 0 {
+        return None;
+    }
+    let nib = |c: u8| -> Option<u8> {
+        match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        }
+    };
+    raw.chunks(2)
+        .map(|p| Some(nib(p[0])? << 4 | nib(p[1])?))
+        .collect()
+}
+"#;
+
+const TOML_SUPPORT: &str = r#"
+fn __crisp_toml_to_json(v: toml::Value) -> serde_json::Value {
+    match v {
+        toml::Value::String(s) => serde_json::Value::String(s),
+        toml::Value::Integer(i) => serde_json::Value::from(i),
+        toml::Value::Float(f) => serde_json::Number::from_f64(f)
+            .map(serde_json::Value::Number)
+            .unwrap_or(serde_json::Value::Null),
+        toml::Value::Boolean(b) => serde_json::Value::Bool(b),
+        toml::Value::Datetime(d) => serde_json::Value::String(d.to_string()),
+        toml::Value::Array(a) => {
+            serde_json::Value::Array(a.into_iter().map(__crisp_toml_to_json).collect())
+        }
+        toml::Value::Table(t) => serde_json::Value::Object(
+            t.into_iter()
+                .map(|(k, v)| (k, __crisp_toml_to_json(v)))
+                .collect(),
+        ),
+    }
+}
+
+#[allow(dead_code)]
+fn __crisp_parse_toml(s: &str) -> Option<serde_json::Value> {
+    if s.len() > __CRISP_CONFIG_TEXT_CAP {
+        return None;
+    }
+    let table = s.parse::<toml::Table>().ok()?;
+    Some(__crisp_toml_to_json(toml::Value::Table(table)))
+}
+"#;
+
+const YAML_SUPPORT: &str = r#"
+fn __crisp_yaml_to_json(v: serde_yaml_ng::Value) -> Option<serde_json::Value> {
+    use serde_yaml_ng::Value as Y;
+    Some(match v {
+        Y::Null => serde_json::Value::Null,
+        Y::Bool(b) => serde_json::Value::Bool(b),
+        Y::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                serde_json::Value::from(i)
+            } else if let Some(u) = n.as_u64() {
+                serde_json::Value::from(u)
+            } else {
+                n.as_f64()
+                    .and_then(serde_json::Number::from_f64)
+                    .map(serde_json::Value::Number)
+                    .unwrap_or(serde_json::Value::Null)
+            }
+        }
+        Y::String(s) => serde_json::Value::String(s),
+        Y::Sequence(a) => serde_json::Value::Array(
+            a.into_iter()
+                .map(__crisp_yaml_to_json)
+                .collect::<Option<Vec<_>>>()?,
+        ),
+        Y::Mapping(m) => {
+            let mut o = serde_json::Map::new();
+            for (k, v) in m {
+                let key = match k {
+                    Y::String(s) => s,
+                    Y::Number(n) => n.to_string(),
+                    Y::Bool(b) => b.to_string(),
+                    Y::Null => "null".to_string(),
+                    _ => return None,
+                };
+                o.insert(key, __crisp_yaml_to_json(v)?);
+            }
+            serde_json::Value::Object(o)
+        }
+        Y::Tagged(t) => __crisp_yaml_to_json(t.value)?,
+    })
+}
+
+#[allow(dead_code)]
+fn __crisp_parse_yaml(s: &str) -> Option<serde_json::Value> {
+    if s.len() > __CRISP_CONFIG_TEXT_CAP {
+        return None;
+    }
+    let mut v: serde_yaml_ng::Value = serde_yaml_ng::from_str(s).ok()?;
+    v.apply_merge().ok()?;
+    __crisp_yaml_to_json(v)
+}
+"#;

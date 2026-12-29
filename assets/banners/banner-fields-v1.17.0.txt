@@ -1,0 +1,5 @@
+headline: Parse TOML, YAML, and bytes
+benefit1: parse_toml and parse_yaml return json values
+benefit2: bytes type with capped, binary-safe read_bytes
+benefit3: LE/BE readers and base64, hex, UTF-8 codecs
+tagline: Crisp Programming Language · v1.17.0

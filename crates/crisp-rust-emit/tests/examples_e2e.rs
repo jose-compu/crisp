@@ -88,6 +88,8 @@ const EXAMPLES: &[&str] = &[
     "json_rw",
     "walk",
     "process",
+    "config_toml",
+    "binary_header",
 ];
 
 #[test]

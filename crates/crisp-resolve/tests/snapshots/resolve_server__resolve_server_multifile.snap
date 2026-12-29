@@ -87,6 +87,13 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "bytes",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "bytes",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "u8",
                     symbol: SymbolKey {
                         module: "std.prelude",
@@ -906,6 +913,132 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "parse_toml",
+                    symbol: SymbolKey {
+                        module: "std.toml",
+                        name: "parse_toml",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "parse_yaml",
+                    symbol: SymbolKey {
+                        module: "std.yaml",
+                        name: "parse_yaml",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "read_bytes",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "read_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "bytes_of",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "bytes_of",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "utf8",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "utf8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "utf8_lossy",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "utf8_lossy",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "starts_with_bytes",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "starts_with_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find_bytes",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "find_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u16_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u32_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u64_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u16_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u32_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u64_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "base64_encode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "base64_encode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "base64_decode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "base64_decode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex_encode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "hex_encode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex_decode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "hex_decode",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -967,6 +1100,7 @@ ResolvedCrate {
                 "vec",
                 "map",
                 "set",
+                "bytes",
                 "u8",
                 "u16",
                 "u32",
@@ -1084,6 +1218,24 @@ ResolvedCrate {
                 "pkg_version",
                 "run",
                 "run_capped",
+                "parse_toml",
+                "parse_yaml",
+                "read_bytes",
+                "bytes_of",
+                "utf8",
+                "utf8_lossy",
+                "starts_with_bytes",
+                "find_bytes",
+                "u16_le",
+                "u32_le",
+                "u64_le",
+                "u16_be",
+                "u32_be",
+                "u64_be",
+                "base64_encode",
+                "base64_decode",
+                "hex_encode",
+                "hex_decode",
                 "Option",
                 "Result",
                 "String",
@@ -1175,6 +1327,13 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "bytes",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "bytes",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "u8",
                     symbol: SymbolKey {
                         module: "std.prelude",
@@ -1994,6 +2153,132 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "parse_toml",
+                    symbol: SymbolKey {
+                        module: "std.toml",
+                        name: "parse_toml",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "parse_yaml",
+                    symbol: SymbolKey {
+                        module: "std.yaml",
+                        name: "parse_yaml",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "read_bytes",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "read_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "bytes_of",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "bytes_of",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "utf8",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "utf8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "utf8_lossy",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "utf8_lossy",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "starts_with_bytes",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "starts_with_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find_bytes",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "find_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u16_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u32_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u64_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u16_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u32_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u64_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "base64_encode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "base64_encode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "base64_decode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "base64_decode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex_encode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "hex_encode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex_decode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "hex_decode",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -2055,6 +2340,7 @@ ResolvedCrate {
                 "vec",
                 "map",
                 "set",
+                "bytes",
                 "u8",
                 "u16",
                 "u32",
@@ -2172,6 +2458,24 @@ ResolvedCrate {
                 "pkg_version",
                 "run",
                 "run_capped",
+                "parse_toml",
+                "parse_yaml",
+                "read_bytes",
+                "bytes_of",
+                "utf8",
+                "utf8_lossy",
+                "starts_with_bytes",
+                "find_bytes",
+                "u16_le",
+                "u32_le",
+                "u64_le",
+                "u16_be",
+                "u32_be",
+                "u64_be",
+                "base64_encode",
+                "base64_decode",
+                "hex_encode",
+                "hex_decode",
                 "Option",
                 "Result",
                 "String",
@@ -2263,6 +2567,13 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "bytes",
+                    symbol: SymbolKey {
+                        module: "std.prelude",
+                        name: "bytes",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "u8",
                     symbol: SymbolKey {
                         module: "std.prelude",
@@ -3082,6 +3393,132 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "parse_toml",
+                    symbol: SymbolKey {
+                        module: "std.toml",
+                        name: "parse_toml",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "parse_yaml",
+                    symbol: SymbolKey {
+                        module: "std.yaml",
+                        name: "parse_yaml",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "read_bytes",
+                    symbol: SymbolKey {
+                        module: "std.fs",
+                        name: "read_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "bytes_of",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "bytes_of",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "utf8",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "utf8",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "utf8_lossy",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "utf8_lossy",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "starts_with_bytes",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "starts_with_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "find_bytes",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "find_bytes",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u16_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u32_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64_le",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u64_le",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u16_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u16_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u32_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u32_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "u64_be",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "u64_be",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "base64_encode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "base64_encode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "base64_decode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "base64_decode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex_encode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "hex_encode",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "hex_decode",
+                    symbol: SymbolKey {
+                        module: "std.bytes",
+                        name: "hex_decode",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -3157,6 +3594,7 @@ ResolvedCrate {
                 "vec",
                 "map",
                 "set",
+                "bytes",
                 "u8",
                 "u16",
                 "u32",
@@ -3274,6 +3712,24 @@ ResolvedCrate {
                 "pkg_version",
                 "run",
                 "run_capped",
+                "parse_toml",
+                "parse_yaml",
+                "read_bytes",
+                "bytes_of",
+                "utf8",
+                "utf8_lossy",
+                "starts_with_bytes",
+                "find_bytes",
+                "u16_le",
+                "u32_le",
+                "u64_le",
+                "u16_be",
+                "u32_be",
+                "u64_be",
+                "base64_encode",
+                "base64_decode",
+                "hex_encode",
+                "hex_decode",
                 "Option",
                 "Result",
                 "String",
@@ -3286,7 +3742,7 @@ ResolvedCrate {
             ],
         },
     ],
-    symbol_count: 136,
+    symbol_count: 155,
     rust_imports: [],
     warnings: [],
 }

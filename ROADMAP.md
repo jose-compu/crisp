@@ -313,7 +313,7 @@ Not committed to dates; tracked for direction only.
 
 **v1.5.0** is the first public release track. Flip visibility when ready ([#58](https://github.com/jose-compu/crisp/issues/58)).
 
-Current compiler: **v1.16.1**. Active milestones:
+Current compiler: **v1.17.0**. Active milestones:
 
 | Milestone | Semver | Focus | Board |
 |-----------|--------|--------|-------|
@@ -336,6 +336,7 @@ Current compiler: **v1.16.1**. Active milestones:
 | **v1.12.0** | minor | `crisp.toml` optional `cargo_name` for emitted Cargo package name (shipped) | label `release:v1.12.0` · [#177](https://github.com/jose-compu/crisp/issues/177) |
 | **v1.16.0** | minor | Submodule emit/test fixes; regex captures, JSON walk API, walk prune, open slices (shipped) | label `release:v1.16.0` |
 | **v1.16.1** | patch | Bugfix patch: JSON `get_index`, record reuse, multi-module span types, `crisp test` interp/concat/imports, `catch` infallibility, `u128` consts, `std.process` stderr/non-UTF-8 (shipped) | label `release:v1.16.1` |
+| **v1.17.0** | minor | `parse_toml` / `parse_yaml` into `json`; `bytes`, capped `read_bytes`, LE/BE readers, base64/hex/UTF-8 codecs (shipped) | [#192](https://github.com/jose-compu/crisp/issues/192), [#188](https://github.com/jose-compu/crisp/issues/188) |
 | **v1.15.1** | patch | Prelude emit/typeck fixes (regex, vec/json, exit, print, harness; lacan-scan port) (shipped) | label `release:v1.15.1` |
 | **v1.15.0** | minor | Bitwise, fixed-width ints, char, regex, json, walk/path, process (shipped) | label `release:v1.15.0` · [#186](https://github.com/jose-compu/crisp/issues/186)–[#191](https://github.com/jose-compu/crisp/issues/191), [#189](https://github.com/jose-compu/crisp/issues/189), [#190](https://github.com/jose-compu/crisp/issues/190) |
 | **v1.14.0** | minor | Module-level constants; literal `{{` / `}}` braces and raw strings (shipped) | label `release:v1.14.0` · [#185](https://github.com/jose-compu/crisp/issues/185), [#181](https://github.com/jose-compu/crisp/issues/181) |
@@ -491,4 +492,4 @@ Prefer implicit binders (`id(x: T)`, `type Pair = { left: A, right: B }`). `<>` 
 
 ---
 
-*Last updated: 2026-12-28 - v1.16.1 shipped; bugfix patch for #218-#226.*
+*Last updated: 2026-12-29 - v1.17.0 shipped; TOML/YAML parsing (#192) and bytes (#188).*

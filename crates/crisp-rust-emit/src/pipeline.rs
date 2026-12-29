@@ -40,9 +40,13 @@ pub(crate) fn merge_cir_deps(deps: &mut Vec<crisp_manifest::ResolvedDependency>,
         if deps.iter().any(|d| d.name == *name) {
             continue;
         }
+        let version = match name.as_str() {
+            "serde_yaml_ng" => "0.10",
+            _ => "1",
+        };
         deps.push(crisp_manifest::ResolvedDependency {
             name: name.clone(),
-            version: "1".into(),
+            version: version.into(),
             rust: true,
             features: vec![],
             path: None,

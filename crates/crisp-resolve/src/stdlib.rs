@@ -484,6 +484,96 @@ pub fn std_functions() -> &'static [StdFn] {
             name: "run_capped",
             rust_path: "__crisp_run_capped",
         },
+        StdFn {
+            module: "std.toml",
+            name: "parse_toml",
+            rust_path: "__crisp_parse_toml",
+        },
+        StdFn {
+            module: "std.yaml",
+            name: "parse_yaml",
+            rust_path: "__crisp_parse_yaml",
+        },
+        StdFn {
+            module: "std.fs",
+            name: "read_bytes",
+            rust_path: "__crisp_read_bytes",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "bytes_of",
+            rust_path: "__crisp_bytes_of",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "utf8",
+            rust_path: "__crisp_utf8",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "utf8_lossy",
+            rust_path: "__crisp_utf8_lossy",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "starts_with_bytes",
+            rust_path: "__crisp_starts_with_bytes",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "find_bytes",
+            rust_path: "__crisp_find_bytes",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "u16_le",
+            rust_path: "__crisp_u16_le",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "u32_le",
+            rust_path: "__crisp_u32_le",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "u64_le",
+            rust_path: "__crisp_u64_le",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "u16_be",
+            rust_path: "__crisp_u16_be",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "u32_be",
+            rust_path: "__crisp_u32_be",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "u64_be",
+            rust_path: "__crisp_u64_be",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "base64_encode",
+            rust_path: "__crisp_base64_encode",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "base64_decode",
+            rust_path: "__crisp_base64_decode",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "hex_encode",
+            rust_path: "__crisp_hex_encode",
+        },
+        StdFn {
+            module: "std.bytes",
+            name: "hex_decode",
+            rust_path: "__crisp_hex_decode",
+        },
     ]
 }
 

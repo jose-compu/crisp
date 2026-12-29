@@ -1,0 +1,15 @@
+# Lacan-style scanner config (#192)
+title = "demo"
+
+[ignore]
+# rule -> list of path specs
+AIS008 = ["tests/**", "docs/*.md"]
+"AIS 010" = [
+  "vendor/**",   # multi-line array with a trailing comma
+  "build/**",
+]
+
+[scan]
+skip = ["AIS001", "AIS002"]
+max_files = 500
+deep = true

@@ -20,6 +20,7 @@ pub struct CirCrate {
     pub inject_rust_deps: std::collections::BTreeSet<String>,
     pub regex_statics: Vec<(String, String)>,
     pub walk_used: bool,
+    pub bytes_used: bool,
     pub package_version: String,
 }
 

@@ -1,5 +1,5 @@
 //! Recursive-descent parser for Crisp (spec Appendix A).
-//! v1.16.1: multi-module emit/test, catch infallibility, record reuse, u128 consts, std.process stderr/UTF-8.
+//! v1.17.0: std.toml / std.yaml config parsing into json, std.bytes (bytes, read_bytes, LE/BE readers, codecs).
 
 mod parser;
 

@@ -1,0 +1,65 @@
+-- std.bytes: capped binary reads, little-endian readers, codecs (#188)
+
+HEADER_CAP = 4096
+
+fixture(name: str) -> str = path_join(env_or("CRISP_CRATE_ROOT", "."), "fixtures/{name}")
+
+-- GGUF-like header: magic, u32 version, u64 tensor count, u64-prefixed name.
+model_name(b: bytes) -> ?str = {
+    if !starts_with_bytes(b, "GGUF") {
+        return none
+    }
+    match u64_le(b, 16) {
+        some(n) -> {
+            if 24 + n > len(b) {
+                return none
+            }
+            utf8(b[24..24 + n])
+        }
+        none -> none
+    }
+}
+
+describe(path: str) -> str = match read_bytes(path, HEADER_CAP) {
+    some(b) -> match model_name(b) {
+        some(name) -> {
+            version := match u32_le(b, 4) {
+                some(v) -> v
+                none -> 0
+            }
+            "gguf v{version} {name}"
+        }
+        none -> "rejected"
+    }
+    none -> "unreadable"
+}
+
+pub main() = {
+    print(describe(fixture("model.gguf")))
+    print(describe(fixture("truncated.gguf")))
+    print(describe(fixture("missing.gguf")))
+    raw := bytes_of("hi!")
+    print(hex_encode(raw))
+    print(base64_encode(raw))
+    match base64_decode("aGkh") {
+        some(b) -> print(utf8_lossy(b))
+        none -> print("bad base64")
+    }
+    match find_bytes(raw, "!") {
+        some(i) -> print(i)
+        none -> print("not found")
+    }
+}
+
+test "header parses" = {
+    assert_eq(describe(fixture("model.gguf")), "gguf v3 llama")
+}
+
+test "truncated header is rejected" = {
+    assert_eq(describe(fixture("truncated.gguf")), "rejected")
+}
+
+test "codecs round trip" = {
+    assert_eq(hex_encode(bytes_of("GGUF")), "47475546")
+    assert_eq(base64_encode(bytes_of("hello")), "aGVsbG8=")
+}

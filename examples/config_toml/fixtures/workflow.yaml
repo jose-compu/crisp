@@ -1,0 +1,14 @@
+# GitHub Actions style workflow
+name: ci
+on:
+  push:
+    branches: [main]
+defaults: &defaults
+  runs-on: ubuntu-latest
+  timeout-minutes: 10
+jobs:
+  test:
+    <<: *defaults
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test

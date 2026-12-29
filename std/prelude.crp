@@ -5,6 +5,11 @@
 -- capture_name, match_line, Match, keys/values/get_index, json_object/json_array, walk_excluding,
 -- file_info, char_len, byte_len, open-ended slices xs[lo..] / xs[..hi].
 
+-- v1.17.0 highlights (see std.toml, std.yaml, std.bytes): parse_toml, parse_yaml -> ?json;
+-- bytes (vec<u8>), read_bytes(path, cap) -> ?bytes, bytes_of, utf8 -> ?str, utf8_lossy,
+-- starts_with_bytes, find_bytes -> ?int, u16_le/u32_le/u64_le/u16_be/u32_be/u64_be -> ?int,
+-- base64_encode/base64_decode, hex_encode/hex_decode.
+
 -- Core types: ?T, Result<T,E>, str, vec, map, set
 -- IO: std.io, std.fs, std.net.parse_ip; HTTP via rust=true crates (e.g. ureq)
 -- Concurrency: std.async, std.sync, std.atomic

@@ -310,6 +310,7 @@ impl CirBuilder {
             inject_rust_deps: typed.inject_rust_deps.clone(),
             regex_statics: typed.regex_statics.clone(),
             walk_used: typed.walk_used,
+            bytes_used: typed.bytes_used,
             package_version: package_version.to_string(),
         })
     }
@@ -1864,6 +1865,16 @@ fn lower_expr_raw(
                                     | "find"
                                     | "captures"
                             ) && i == 0)
+                            || (matches!(
+                                id.name.as_str(),
+                                "read_bytes"
+                                    | "u16_le"
+                                    | "u32_le"
+                                    | "u64_le"
+                                    | "u16_be"
+                                    | "u32_be"
+                                    | "u64_be"
+                            ) && i == 1)
                         {
                             OwnershipMode::Owned
                         } else if matches!(id.name.as_str(), "sort" | "dedup" | "push")

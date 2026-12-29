@@ -1,0 +1,79 @@
+-- std.toml / std.yaml: parse config text into json (#192)
+
+fixture(name: str) -> str = {
+    path := path_join(env_or("CRISP_CRATE_ROOT", "."), "fixtures/{name}")
+    read_to_string(path) catch _ -> ""
+}
+
+count_ignores(cfg: json, rule: str) -> int = match get(cfg, "ignore") {
+    some(ign) -> match get(ign, rule) {
+        some(specs) -> len(specs)
+        none -> 0
+    }
+    none -> 0
+}
+
+text_at(v: json, key: str) -> str = match get(v, key) {
+    some(x) -> match as_str(x) {
+        some(s) -> s
+        none -> ""
+    }
+    none -> ""
+}
+
+int_at(v: json, key: str) -> int = match get(v, key) {
+    some(x) -> match as_int(x) {
+        some(n) -> n
+        none -> 0
+    }
+    none -> 0
+}
+
+missing(v: ?json) -> bool = match v {
+    some(_) -> false
+    none -> true
+}
+
+pub main() = {
+    match parse_toml(fixture("lacan.toml")) {
+        some(cfg) -> {
+            print(text_at(cfg, "title"))
+            print(count_ignores(cfg, "AIS008"))
+            print(count_ignores(cfg, "AIS 010"))
+            match get(cfg, "scan") {
+                some(scan) -> print(int_at(scan, "max_files"))
+                none -> print("no scan table")
+            }
+        }
+        none -> print("bad toml")
+    }
+    match parse_yaml(fixture("workflow.yaml")) {
+        some(wf) -> {
+            print(text_at(wf, "name"))
+            match get(wf, "jobs") {
+                some(jobs) -> match get(jobs, "test") {
+                    some(job) -> print(text_at(job, "runs-on"))
+                    none -> print("no test job")
+                }
+                none -> print("no jobs")
+            }
+        }
+        none -> print("bad yaml")
+    }
+    match parse_toml("a = [1, 2") {
+        some(_) -> print("unexpected")
+        none -> print("malformed toml rejected")
+    }
+}
+
+test "toml fixture" = {
+    match parse_toml(fixture("lacan.toml")) {
+        some(cfg) -> assert_eq(count_ignores(cfg, "AIS 010"), 2)
+        none -> assert_eq(true, false)
+    }
+}
+
+test "malformed input is none" = {
+    assert_eq(missing(parse_toml("[[x")), true)
+    assert_eq(missing(parse_yaml("a: [1, 2")), true)
+}

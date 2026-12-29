@@ -9,6 +9,18 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-29
+
+### Added
+
+- `std.toml` / `std.yaml`: `parse_toml(text)` and `parse_yaml(text)` return `?json`, so one set of `std.json` accessors works for JSON, TOML, and YAML. YAML anchors and `<<` merge keys are resolved; malformed input, alias bombs, multi-document YAML, and inputs over 16 MiB return `none` instead of panicking. `toml` / `serde_yaml_ng` are added to the emitted `Cargo.toml` only when used ([#192](https://github.com/jose-compu/crisp/issues/192)). See `examples/config_toml`.
+- `std.bytes`: `bytes` type (`vec<u8>`), `read_bytes(path, cap)` (regular files only, never allocates more than `cap`), `bytes_of`, `utf8`, `utf8_lossy`, `starts_with_bytes`, `find_bytes`, `u16_le` / `u32_le` / `u64_le` / `u16_be` / `u32_be` / `u64_be`, `base64_encode` / `base64_decode`, `hex_encode` / `hex_decode`. Out-of-range reads and invalid input return `none` ([#188](https://github.com/jose-compu/crisp/issues/188)). See `examples/binary_header`.
+
+### Fixed
+
+- Bare `none` in expression position (for example `return none` or an `if` branch in a `?T` function) now type-checks as an absent `?T` and emits `None`, matching `none()`.
+- `vec` slices `xs[lo..hi]` borrow the base instead of moving it, so the vector stays usable after slicing.
+
 ## [1.16.1] - 2026-12-28
 
 ### Fixed

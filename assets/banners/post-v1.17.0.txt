@@ -1,0 +1,13 @@
+Crisp v1.17.0 is out. This minor release adds two stdlib pieces that lacan-scan needed to move config parsing and binary model inspection out of its Rust shim:
+
+- Config text: `parse_toml(text)` and `parse_yaml(text)` return `?json`, so the same `std.json` accessors work for JSON, TOML, and YAML. YAML anchors and merge keys are resolved, while malformed input, alias bombs, and oversized documents return `none` instead of panicking. The `toml` and `serde_yaml_ng` crates are only added to the emitted Cargo.toml when a program uses them.
+- Bytes: a new `bytes` type (`vec<u8>`) with `read_bytes(path, cap)`, which reads at most `cap` bytes of a regular file and refuses symlinks and directories. `u16_le` through `u64_be` read fixed-width integers and return `none` when out of bounds, so header parsers for hostile files never abort.
+- Codecs: `utf8`, `utf8_lossy`, `base64_encode`/`base64_decode`, `hex_encode`/`hex_decode`, plus `starts_with_bytes` and `find_bytes` for magic numbers and byte patterns.
+
+Bare `none` now works in `?T` functions (for example `return none`), and `vec` slices no longer move the vector they copy from.
+
+Install or upgrade with `cargo install crisp-lang --locked`.
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.17.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

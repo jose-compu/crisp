@@ -1050,6 +1050,8 @@ pub(crate) fn emit_expr(
             map.record(out.len() as u32, *span);
             if name.starts_with("__CRISP_RE_") {
                 let _ = write!(out, "({name})");
+            } else if name == "none" {
+                let _ = write!(out, "None");
             } else {
                 let _ = write!(out, "{name}");
             }
@@ -1501,9 +1503,9 @@ pub(crate) fn emit_expr(
         } => {
             map.record(out.len() as u32, *span);
             if cir_ty_is_vec(ty) {
-                let _ = write!(out, "({{ let __v = ");
+                let _ = write!(out, "({{ let __v = &(");
                 emit_expr(out, base, current_module, map);
-                let _ = write!(out, "; let __n = __v.len(); let __lo = ");
+                let _ = write!(out, "); let __n = __v.len(); let __lo = ");
                 match lo {
                     Some(lo) => {
                         emit_expr(out, lo, current_module, map);
@@ -2863,6 +2865,7 @@ fn format_ty_in(
         CirTy::Named { name, args } if args.is_empty() => match name.as_str() {
             "vec" => "Vec<i64>".into(),
             "json" | "serde_json::Value" => "serde_json::Value".into(),
+            "bytes" => "Vec<u8>".into(),
             "Regex" => "regex::Regex".into(),
             "map" => "std::collections::HashMap<String, i64>".into(),
             "set" => "std::collections::HashSet<i64>".into(),

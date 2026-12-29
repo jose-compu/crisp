@@ -164,6 +164,8 @@ pub struct TypedCrate {
     pub regex_statics_by_module: BTreeMap<String, Vec<(String, String)>>,
     pub regex_call_ids: HashMap<Span, String>,
     pub walk_used: bool,
+    /// Any `std.bytes` / `read_bytes` prelude call: emit the byte helpers (#188).
+    pub bytes_used: bool,
 }
 
 /// Declared `extern rust` function used to type imported crate items (#116).
@@ -268,6 +270,7 @@ pub struct TypeChecker {
     regex_statics_by_module: BTreeMap<String, Vec<(String, String)>>,
     regex_call_ids: HashMap<Span, String>,
     walk_used: bool,
+    bytes_used: bool,
 }
 
 impl TypeChecker {
@@ -336,6 +339,7 @@ impl TypeChecker {
             regex_statics_by_module: checker.regex_statics_by_module,
             regex_call_ids: checker.regex_call_ids,
             walk_used: checker.walk_used,
+            bytes_used: checker.bytes_used,
         })
     }
 
@@ -378,6 +382,7 @@ impl TypeChecker {
             regex_statics_by_module: BTreeMap::new(),
             regex_call_ids: HashMap::new(),
             walk_used: false,
+            bytes_used: false,
         }
     }
 
@@ -395,6 +400,19 @@ impl TypeChecker {
             | "is_array" | "is_string" | "is_number" | "is_bool" | "is_null" | "json_object"
             | "json_array" | "metadata" | "run" | "run_capped" => {
                 self.inject_rust_deps.insert("serde_json".into());
+            }
+            "read_bytes" | "bytes_of" | "utf8" | "utf8_lossy" | "u16_le" | "u32_le" | "u64_le"
+            | "u16_be" | "u32_be" | "u64_be" | "base64_encode" | "base64_decode" | "hex_encode"
+            | "hex_decode" => {
+                self.bytes_used = true;
+            }
+            "parse_toml" => {
+                self.inject_rust_deps.insert("serde_json".into());
+                self.inject_rust_deps.insert("toml".into());
+            }
+            "parse_yaml" => {
+                self.inject_rust_deps.insert("serde_json".into());
+                self.inject_rust_deps.insert("serde_yaml_ng".into());
             }
             "file_info" => {}
             _ => {}
@@ -1644,7 +1662,15 @@ impl TypeChecker {
                 Err(TypeError::HoleMisplaced { span: id.span })
             }
             ExprKind::Ident(id) => {
-                let ty = self.lookup(env, &id.name, id.span)?;
+                let mut ty = self.lookup(env, &id.name, id.span)?;
+                // Bare `none` is the absent `?T` value, same as `none()`.
+                if id.name == "none"
+                    && let Ty::Fn { params, ret } = &ty
+                    && params.is_empty()
+                    && matches!(**ret, Ty::Option(_))
+                {
+                    ty = (**ret).clone();
+                }
                 self.record_expr_ty(expr.span, ty.clone());
                 Ok(ty)
             }
@@ -3587,6 +3613,28 @@ impl TypeChecker {
                 self.expect_str_slice_arg(env, &args[2])?;
                 Ok(Some(Ty::Option(Box::new(Ty::Str))))
             }
+            "starts_with_bytes" | "find_bytes" => {
+                arity!(2);
+                self.bytes_used = true;
+                let t = self.infer_expr(env, &args[0])?;
+                unify(&mut self.ctx, &t, &bytes_ty()).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                let n = self.infer_expr(env, &args[1])?;
+                let n_ap = self.ctx.apply(&n);
+                if !matches!(n_ap, Ty::Str | Ty::StrSlice) {
+                    unify(&mut self.ctx, &n, &bytes_ty()).map_err(|e| TypeError::UnifyAt {
+                        message: e.to_string(),
+                        span: args[1].span,
+                    })?;
+                }
+                if name == "find_bytes" {
+                    Ok(Some(Ty::Option(Box::new(Ty::Int))))
+                } else {
+                    Ok(Some(Ty::Bool))
+                }
+            }
             "char_len" | "byte_len" => {
                 arity!(1);
                 self.expect_str_slice_arg(env, &args[0])?;
@@ -4060,6 +4108,7 @@ impl TypeChecker {
                     "char" => Ok(Ty::Char),
                     "str" => Ok(Ty::Str),
                     "json" => Ok(json_ty()),
+                    "bytes" => Ok(bytes_ty()),
                     other => Ok(Ty::Named {
                         name: other.to_string(),
                         args: vec![],
@@ -4379,6 +4428,8 @@ fn infer_std_call_dispatch(name: &str) -> bool {
             | "dedup"
             | "windows"
             | "hex"
+            | "starts_with_bytes"
+            | "find_bytes"
     )
 }
 
@@ -4850,7 +4901,141 @@ fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {
                 ret: Box::new(Ty::Str),
             },
         ),
+        (
+            "parse_toml",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "parse_yaml",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(json_ty()))),
+            },
+        ),
+        (
+            "read_bytes",
+            Ty::Fn {
+                params: vec![Ty::StrSlice, Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(bytes_ty()))),
+            },
+        ),
+        (
+            "bytes_of",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(bytes_ty()),
+            },
+        ),
+        (
+            "utf8",
+            Ty::Fn {
+                params: vec![bytes_ty()],
+                ret: Box::new(Ty::Option(Box::new(Ty::Str))),
+            },
+        ),
+        (
+            "utf8_lossy",
+            Ty::Fn {
+                params: vec![bytes_ty()],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "starts_with_bytes",
+            Ty::Fn {
+                params: vec![bytes_ty(), bytes_ty()],
+                ret: Box::new(Ty::Bool),
+            },
+        ),
+        (
+            "find_bytes",
+            Ty::Fn {
+                params: vec![bytes_ty(), bytes_ty()],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "u16_le",
+            Ty::Fn {
+                params: vec![bytes_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "u32_le",
+            Ty::Fn {
+                params: vec![bytes_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "u64_le",
+            Ty::Fn {
+                params: vec![bytes_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "u16_be",
+            Ty::Fn {
+                params: vec![bytes_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "u32_be",
+            Ty::Fn {
+                params: vec![bytes_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "u64_be",
+            Ty::Fn {
+                params: vec![bytes_ty(), Ty::Int],
+                ret: Box::new(Ty::Option(Box::new(Ty::Int))),
+            },
+        ),
+        (
+            "base64_encode",
+            Ty::Fn {
+                params: vec![bytes_ty()],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "base64_decode",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(bytes_ty()))),
+            },
+        ),
+        (
+            "hex_encode",
+            Ty::Fn {
+                params: vec![bytes_ty()],
+                ret: Box::new(Ty::Str),
+            },
+        ),
+        (
+            "hex_decode",
+            Ty::Fn {
+                params: vec![Ty::StrSlice],
+                ret: Box::new(Ty::Option(Box::new(bytes_ty()))),
+            },
+        ),
     ]
+}
+
+/// `bytes` is `vec<u8>` (#188).
+fn bytes_ty() -> Ty {
+    vec_of(Ty::Named {
+        name: "u8".into(),
+        args: vec![],
+    })
 }
 
 fn regex_ty() -> Ty {

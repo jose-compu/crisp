@@ -620,6 +620,34 @@ fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -
             emit_expr(ctx, &args[1]),
             emit_expr(ctx, &args[2])
         ),
+        "__crisp_read_bytes" | "__crisp_u16_le" | "__crisp_u32_le" | "__crisp_u64_le"
+        | "__crisp_u16_be" | "__crisp_u32_be" | "__crisp_u64_be"
+            if args.len() >= 2 =>
+        {
+            format!(
+                "{path}(&({}), ({}) as i64)",
+                emit_expr(ctx, &args[0]),
+                emit_expr(ctx, &args[1])
+            )
+        }
+        "__crisp_starts_with_bytes" | "__crisp_find_bytes" if args.len() >= 2 => format!(
+            "{path}(&({}), &({}))",
+            emit_expr(ctx, &args[0]),
+            emit_expr(ctx, &args[1])
+        ),
+        "__crisp_parse_toml"
+        | "__crisp_parse_yaml"
+        | "__crisp_bytes_of"
+        | "__crisp_utf8"
+        | "__crisp_utf8_lossy"
+        | "__crisp_base64_encode"
+        | "__crisp_base64_decode"
+        | "__crisp_hex_encode"
+        | "__crisp_hex_decode"
+            if !args.is_empty() =>
+        {
+            format!("{path}(&({}))", emit_expr(ctx, &args[0]))
+        }
         "std::fs::read_to_string"
         | "std::fs::write"
         | "std::fs::create_dir_all"
@@ -693,6 +721,7 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
             }
         }
         ExprKind::RawStr(s) => format!("{s:?}"),
+        ExprKind::Ident(id) if id.name == "none" => "None".into(),
         ExprKind::Ident(id) => ctx.const_read(&id.name).unwrap_or_else(|| id.name.clone()),
         ExprKind::Call { func, args } => {
             // Associated fn / enum ctor / instance method: Field under Call.

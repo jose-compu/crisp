@@ -17,6 +17,8 @@ pub struct CirCrate {
     pub rust_import_crates: std::collections::BTreeMap<String, String>,
     /// `extern rust` vec param → emit `.as_slice()` (`float`/`int`/`str`/`bool`, #153 / #158).
     pub rust_extern_vec_params: std::collections::BTreeMap<(String, String), Vec<bool>>,
+    /// `extern rust` opaque-type param → emit `&value` (#178).
+    pub rust_extern_ref_params: std::collections::BTreeMap<(String, String), Vec<bool>>,
     pub inject_rust_deps: std::collections::BTreeSet<String>,
     pub regex_statics: Vec<(String, String)>,
     pub walk_used: bool,

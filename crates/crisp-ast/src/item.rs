@@ -145,6 +145,8 @@ pub struct ExternBlock {
     pub abi: String,
     /// Set for `extern rust crate { … }` (#116). `None` for `extern "C"`.
     pub rust_crate: Option<Ident>,
+    /// Opaque `type Name` handles declared in `extern rust crate { … }` (#178).
+    pub types: Vec<Ident>,
     pub functions: Vec<ExternFn>,
     pub span: Span,
 }

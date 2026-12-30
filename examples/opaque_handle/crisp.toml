@@ -1,0 +1,11 @@
+[package]
+name = "opaque_handle"
+version = "0.1.0"
+edition = "2026"
+
+[build]
+target = "rust"
+error_model = "ambient"
+
+[dependencies]
+toy_ast = { rust = true, path = "vendor/toy_ast" }

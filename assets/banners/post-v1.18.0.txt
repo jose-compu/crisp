@@ -1,0 +1,13 @@
+Crisp v1.18.0 is out. This minor release closes three gaps that kept lacan-scan analysis code in its Rust shim:
+
+- Sets and maps: new `set<T>` and `map<K, V>` types with prelude functions (`set_new`, `set_of`, `map_new`, `insert`, `remove`, `contains`, `get`, `get_or`, `keys`, `values`, `union`, `intersect`, `difference`). `get(m, k)` returns `?V`, and `keys`, `values` and `to_vec` return sorted vectors, so taint walks and counters give the same output on every run. Keys are limited to strings, integers, bools and chars, with a clear error otherwise.
+- Opaque Rust handles: an `extern rust` block can now declare `type Tree`. Crisp code can store the handle in locals and pass it between extern functions without naming a Rust type, and Crisp passes it by reference. Reading a field on a handle is a compile error.
+- FFI vectors: `vec<str>` and `vec<bool>` now have dedicated tests and docs for extern calls in both directions.
+
+Programs that do not use sets or maps emit the same Rust as before, and check times stay within 3% of v1.17.0 on lacan-scan.
+
+Install or upgrade with `cargo install crisp-lang --locked`.
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.18.0
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

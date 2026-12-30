@@ -39,6 +39,10 @@ pub fn defined_type_names(items: &[Item]) -> HashSet<String> {
             Item::TraitDef(t) => {
                 names.insert(t.name.name.clone());
             }
+            // Opaque `type Name` in `extern rust crate { … }` (#178).
+            Item::Extern(e) => {
+                names.extend(e.types.iter().map(|t| t.name.clone()));
+            }
             _ => {}
         }
     }

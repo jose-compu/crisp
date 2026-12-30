@@ -1039,6 +1039,76 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "set_new",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "set_new",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "set_of",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "set_of",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "map_new",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "map_new",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "insert",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "insert",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "remove",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "remove",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get_or",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "get_or",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_vec",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "to_vec",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "union",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "union",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "intersect",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "intersect",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "difference",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "difference",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -1236,6 +1306,16 @@ ResolvedCrate {
                 "base64_decode",
                 "hex_encode",
                 "hex_decode",
+                "set_new",
+                "set_of",
+                "map_new",
+                "insert",
+                "remove",
+                "get_or",
+                "to_vec",
+                "union",
+                "intersect",
+                "difference",
                 "Option",
                 "Result",
                 "String",
@@ -2279,6 +2359,76 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "set_new",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "set_new",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "set_of",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "set_of",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "map_new",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "map_new",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "insert",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "insert",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "remove",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "remove",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get_or",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "get_or",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_vec",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "to_vec",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "union",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "union",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "intersect",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "intersect",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "difference",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "difference",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -2476,6 +2626,16 @@ ResolvedCrate {
                 "base64_decode",
                 "hex_encode",
                 "hex_decode",
+                "set_new",
+                "set_of",
+                "map_new",
+                "insert",
+                "remove",
+                "get_or",
+                "to_vec",
+                "union",
+                "intersect",
+                "difference",
                 "Option",
                 "Result",
                 "String",
@@ -3519,6 +3679,76 @@ ResolvedCrate {
                     },
                 },
                 ResolvedBinding {
+                    local_name: "set_new",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "set_new",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "set_of",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "set_of",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "map_new",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "map_new",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "insert",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "insert",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "remove",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "remove",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "get_or",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "get_or",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "to_vec",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "to_vec",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "union",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "union",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "intersect",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "intersect",
+                    },
+                },
+                ResolvedBinding {
+                    local_name: "difference",
+                    symbol: SymbolKey {
+                        module: "std.collections",
+                        name: "difference",
+                    },
+                },
+                ResolvedBinding {
                     local_name: "Option",
                     symbol: SymbolKey {
                         module: "std.option",
@@ -3730,6 +3960,16 @@ ResolvedCrate {
                 "base64_decode",
                 "hex_encode",
                 "hex_decode",
+                "set_new",
+                "set_of",
+                "map_new",
+                "insert",
+                "remove",
+                "get_or",
+                "to_vec",
+                "union",
+                "intersect",
+                "difference",
                 "Option",
                 "Result",
                 "String",
@@ -3742,7 +3982,7 @@ ResolvedCrate {
             ],
         },
     ],
-    symbol_count: 155,
+    symbol_count: 165,
     rust_imports: [],
     warnings: [],
 }

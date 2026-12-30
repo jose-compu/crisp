@@ -5,6 +5,10 @@
 -- capture_name, match_line, Match, keys/values/get_index, json_object/json_array, walk_excluding,
 -- file_info, char_len, byte_len, open-ended slices xs[lo..] / xs[..hi].
 
+-- v1.18.0 highlights (see std.collections): set<T> / map<K, V> via set_new, map_new, set_of,
+-- insert, remove, contains / in, len, get -> ?V, get_or, keys / values / to_vec (sorted),
+-- union, intersect, difference. Opaque `type Name` handles in `extern rust` blocks.
+
 -- v1.17.0 highlights (see std.toml, std.yaml, std.bytes): parse_toml, parse_yaml -> ?json;
 -- bytes (vec<u8>), read_bytes(path, cap) -> ?bytes, bytes_of, utf8 -> ?str, utf8_lossy,
 -- starts_with_bytes, find_bytes -> ?int, u16_le/u32_le/u64_le/u16_be/u32_be/u64_be -> ?int,

@@ -1,0 +1,73 @@
+-- examples/opaque_handle: an opaque Rust handle from extern rust (#178) plus set/map
+-- analysis state (#180).
+--
+-- toy_ast parses a tiny script into a Rust `Tree`. Crisp never sees inside the tree: it keeps
+-- the handle in a local, passes it to declared extern functions, and runs the taint policy
+-- with a `set<str>` of tainted names and a `map<str, int>` of first-assignment lines.
+
+use toy_ast { parse, root_kind, source_path, node_count, node_kinds, node_lines, node_targets, node_texts }
+
+-- True when `text` mentions any tainted name.
+mentions_tainted(text: str, tainted: set<str>) -> bool = {
+    for name in to_vec(tainted) {
+        if contains(text, name) {
+            return true
+        }
+    }
+    false
+}
+
+-- Lines where a tainted value reaches `llm(...)`.
+llm_sinks(tree: Tree) -> vec<int> = {
+    kinds := node_kinds(tree)
+    lines := node_lines(tree)
+    targets := node_targets(tree)
+    texts := node_texts(tree)
+    tainted := set_new()
+    first_line := map_new()
+    hits := new()
+    i mut:= 0
+    while i < len(kinds) {
+        text := texts[i]
+        if kinds[i] == "assign" {
+            if contains(text, "input(") || mentions_tainted(text, tainted) {
+                insert(tainted, targets[i])
+                if !contains(first_line, targets[i]) {
+                    insert(first_line, targets[i], lines[i])
+                }
+            }
+        } else if kinds[i] == "call" && starts_with(text, "llm(") && mentions_tainted(text, tainted) {
+            push(hits, lines[i])
+        }
+        i = i + 1
+    }
+    names := join(keys(first_line), ",")
+    print("tainted: {names}")
+    hits
+}
+
+statements(tree: Tree) -> int = node_count(tree)
+
+pub main() = {
+    tree := parse("agent.flow", read_to_string("fixtures/agent.flow"))
+    print(root_kind(tree))
+    print(source_path(tree))
+    print(statements(tree))
+    for line in llm_sinks(tree) {
+        print("AIS301-style sink at line {line}")
+    }
+    empty := parse("empty.flow", "")
+    print(root_kind(empty))
+}
+
+test "opaque handle round trip" = {
+    t := parse("t.flow", "a = input()\nllm(a)")
+    assert_eq(root_kind(t), "module")
+    assert_eq(node_count(t), 2)
+    assert_eq(source_path(t), "t.flow")
+}
+
+test "taint reaches sink" = {
+    t := parse("t.flow", "a = input()\nb = a\nllm(b)\nllm(c)")
+    assert_eq(llm_sinks(t), [3])
+}

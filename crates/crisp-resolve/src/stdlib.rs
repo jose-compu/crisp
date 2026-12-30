@@ -574,6 +574,56 @@ pub fn std_functions() -> &'static [StdFn] {
             name: "hex_decode",
             rust_path: "__crisp_hex_decode",
         },
+        StdFn {
+            module: "std.collections",
+            name: "set_new",
+            rust_path: "__crisp_coll_set_new",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "set_of",
+            rust_path: "__crisp_coll_set_of",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "map_new",
+            rust_path: "__crisp_coll_map_new",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "insert",
+            rust_path: "__crisp_coll_insert",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "remove",
+            rust_path: "__crisp_coll_remove",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "get_or",
+            rust_path: "__crisp_coll_get_or",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "to_vec",
+            rust_path: "__crisp_coll_to_vec",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "union",
+            rust_path: "__crisp_coll_union",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "intersect",
+            rust_path: "__crisp_coll_intersect",
+        },
+        StdFn {
+            module: "std.collections",
+            name: "difference",
+            rust_path: "__crisp_coll_difference",
+        },
     ]
 }
 

@@ -557,7 +557,12 @@ impl Parser {
         };
         self.expect(TokenKind::LBrace)?;
         let mut functions = Vec::new();
+        let mut types = Vec::new();
         while !self.check(TokenKind::RBrace) && !self.check(TokenKind::Eof) {
+            if rust_crate.is_some() && self.match_kw(Kw::Type) {
+                types.push(self.expect_ident()?);
+                continue;
+            }
             let s = self.current_start();
             let name = self.expect_ident()?;
             self.expect(TokenKind::LParen)?;
@@ -581,6 +586,7 @@ impl Parser {
         Ok(ExternBlock {
             abi,
             rust_crate,
+            types,
             functions,
             span: Span::new(start, self.previous_end()),
         })

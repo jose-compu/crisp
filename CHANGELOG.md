@@ -9,6 +9,18 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-30
+
+### Added
+
+- `set<T>` and `map<K, V>` with free prelude functions: `set_new()`, `map_new()`, `set_of(xs)`, `insert(s, x)` / `insert(m, k, v)`, `remove`, `contains` and `x in c`, `len`, `get(m, k)` returning `?V`, `get_or(m, k, default)`, `keys` / `values` / `to_vec` (sorted), and `union` / `intersect` / `difference`. They emit `std::collections::HashSet` / `HashMap`, so membership is O(1) on average. Elements and keys must be `str`, `int`, `uint`, `bool`, `char`, or a fixed-width integer (**E0103**); a set or map function called on another type, or `for` over a set or map, is **E0104**. `b := a` copies a set or map when `a` is used again ([#180](https://github.com/jose-compu/crisp/issues/180), `examples/sets_maps`).
+- Opaque `extern rust` types: `type Name` inside `extern rust crate { … }` (or a `.crpi` sidecar) names the Rust type `crate::Name`. Crisp code can keep the handle in a local, pass it to its own functions, and pass it to declared extern functions, which receive `&Name`; extern returns are owned. Field or method access on a handle is **E0105** ([#178](https://github.com/jose-compu/crisp/issues/178), `examples/opaque_handle`).
+
+### Changed
+
+- **E0090** now lists opaque `type` names among the allowed `extern rust` types, and **E0099** accepts `set<T>` / `map<K, V>` on the right of `in`.
+- `extern rust` `vec<str>` / `vec<bool>` (shipped earlier) now have typeck tests for both directions and for the shapes that stay **E0090** (`map`, `vec<vec<T>>`, `vec` of an opaque type) ([#158](https://github.com/jose-compu/crisp/issues/158)).
+
 ## [1.17.0] - 2026-12-29
 
 ### Added

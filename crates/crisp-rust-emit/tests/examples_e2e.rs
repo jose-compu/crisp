@@ -90,6 +90,8 @@ const EXAMPLES: &[&str] = &[
     "process",
     "config_toml",
     "binary_header",
+    "sets_maps",
+    "opaque_handle",
 ];
 
 #[test]

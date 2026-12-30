@@ -313,7 +313,7 @@ Not committed to dates; tracked for direction only.
 
 **v1.5.0** is the first public release track. Flip visibility when ready ([#58](https://github.com/jose-compu/crisp/issues/58)).
 
-Current compiler: **v1.17.0**. Active milestones:
+Current compiler: **v1.18.0**. Active milestones:
 
 | Milestone | Semver | Focus | Board |
 |-----------|--------|--------|-------|
@@ -336,6 +336,7 @@ Current compiler: **v1.17.0**. Active milestones:
 | **v1.12.0** | minor | `crisp.toml` optional `cargo_name` for emitted Cargo package name (shipped) | label `release:v1.12.0` · [#177](https://github.com/jose-compu/crisp/issues/177) |
 | **v1.16.0** | minor | Submodule emit/test fixes; regex captures, JSON walk API, walk prune, open slices (shipped) | label `release:v1.16.0` |
 | **v1.16.1** | patch | Bugfix patch: JSON `get_index`, record reuse, multi-module span types, `crisp test` interp/concat/imports, `catch` infallibility, `u128` consts, `std.process` stderr/non-UTF-8 (shipped) | label `release:v1.16.1` |
+| **v1.18.0** | minor | `set<T>` / `map<K, V>` prelude functions; opaque `type Name` handles in `extern rust` (shipped) | [#180](https://github.com/jose-compu/crisp/issues/180), [#178](https://github.com/jose-compu/crisp/issues/178), [#158](https://github.com/jose-compu/crisp/issues/158) |
 | **v1.17.0** | minor | `parse_toml` / `parse_yaml` into `json`; `bytes`, capped `read_bytes`, LE/BE readers, base64/hex/UTF-8 codecs (shipped) | [#192](https://github.com/jose-compu/crisp/issues/192), [#188](https://github.com/jose-compu/crisp/issues/188) |
 | **v1.15.1** | patch | Prelude emit/typeck fixes (regex, vec/json, exit, print, harness; lacan-scan port) (shipped) | label `release:v1.15.1` |
 | **v1.15.0** | minor | Bitwise, fixed-width ints, char, regex, json, walk/path, process (shipped) | label `release:v1.15.0` · [#186](https://github.com/jose-compu/crisp/issues/186)–[#191](https://github.com/jose-compu/crisp/issues/191), [#189](https://github.com/jose-compu/crisp/issues/189), [#190](https://github.com/jose-compu/crisp/issues/190) |
@@ -390,7 +391,7 @@ Major track (roadmap only; capability work is tracked in GitHub, master checklis
 | **M1 (v1.12.x)** | [#177](https://github.com/jose-compu/crisp/issues/177) `cargo_name`, [#183](https://github.com/jose-compu/crisp/issues/183) string, [#185](https://github.com/jose-compu/crisp/issues/185) constants, [#184](https://github.com/jose-compu/crisp/issues/184) regex | `mcp`, `pipe_risk`, `inject_match`, `npm` (~330 lines) |
 | **M2** | [#193](https://github.com/jose-compu/crisp/issues/193) vec helpers, [#189](https://github.com/jose-compu/crisp/issues/189) fs, [#190](https://github.com/jose-compu/crisp/issues/190) process | `lib.rs` glue (discovery, git/CLI, config paths) |
 | **M3** | [#186](https://github.com/jose-compu/crisp/issues/186) bitwise, [#187](https://github.com/jose-compu/crisp/issues/187) char/unicode, [#188](https://github.com/jose-compu/crisp/issues/188) bytes, [#191](https://github.com/jose-compu/crisp/issues/191) json, [#192](https://github.com/jose-compu/crisp/issues/192) toml | `sarif`, hidden-character / decoder paths, config, `artifacts` binary parsing |
-| **M4** | [#178](https://github.com/jose-compu/crisp/issues/178) opaque Rust types, [#179](https://github.com/jose-compu/crisp/issues/179) tree-sitter cookbook, [#180](https://github.com/jose-compu/crisp/issues/180) map/set, early `return` ([#182](https://github.com/jose-compu/crisp/issues/182), shipped v1.11.2) | `flow`, `prompt`, `model_load` policy in Crisp; tree-sitter / minijinja engines remain Rust-backed |
+| **M4** | [#178](https://github.com/jose-compu/crisp/issues/178) opaque Rust types (shipped v1.18.0), [#179](https://github.com/jose-compu/crisp/issues/179) tree-sitter cookbook, [#180](https://github.com/jose-compu/crisp/issues/180) map/set (shipped v1.18.0), early `return` ([#182](https://github.com/jose-compu/crisp/issues/182), shipped v1.11.2) | `flow`, `prompt`, `model_load` policy in Crisp; tree-sitter / minijinja engines remain Rust-backed |
 
 **Progress metric (each milestone):** percentage of `lacan_shim` Rust LOC moved to Crisp (measured in the lacan-scan repo), lacan-scan rule fixtures green, and **no >10% slowdown** on benchmark corpora per [#194](https://github.com/jose-compu/crisp/issues/194) (lacan-scan, langchain, llama_index; median wall time and peak RSS).
 
@@ -492,4 +493,4 @@ Prefer implicit binders (`id(x: T)`, `type Pair = { left: A, right: B }`). `<>` 
 
 ---
 
-*Last updated: 2026-12-29 - v1.17.0 shipped; TOML/YAML parsing (#192) and bytes (#188).*
+*Last updated: 2026-12-30 - v1.18.0 shipped; set/map (#180), opaque extern rust types (#178), vec FFI confirmed (#158).*

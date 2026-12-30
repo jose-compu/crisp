@@ -1,0 +1,7 @@
+# toy agent script
+q = input()
+greeting = "hello"
+prompt = format(greeting, q)
+log(greeting)
+llm(greeting)
+llm(prompt)

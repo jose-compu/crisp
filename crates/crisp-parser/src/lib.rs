@@ -1,5 +1,5 @@
 //! Recursive-descent parser for Crisp (spec Appendix A).
-//! v1.17.0: std.toml / std.yaml config parsing into json, std.bytes (bytes, read_bytes, LE/BE readers, codecs).
+//! v1.18.0: set<T> / map<K, V> prelude functions, opaque `type Name` in `extern rust` blocks.
 
 mod parser;
 

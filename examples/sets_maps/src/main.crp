@@ -1,0 +1,82 @@
+-- examples/sets_maps: set<T> and map<K, V> analysis state (#180)
+--
+-- A per-scope set of tainted names, cloned into a nested scope, plus a map of counts.
+-- Membership is O(1) on average (HashSet / HashMap). keys, values and to_vec return sorted
+-- vectors so output does not depend on hash order.
+
+-- Names that flow from `input` into each assignment, in order.
+taint_names(assigns: vec<str>) -> set<str> = {
+    tainted := set_new()
+    for line in assigns {
+        parts := split(line, "=")
+        target := trim(parts[0])
+        source := trim(parts[1])
+        if source == "input()" || source in tainted {
+            insert(tainted, target)
+        }
+    }
+    tainted
+}
+
+word_counts(text: str) -> map<str, int> = {
+    counts := map_new()
+    for w in split_whitespace(text) {
+        insert(counts, w, get_or(counts, w, 0) + 1)
+    }
+    counts
+}
+
+pub main() = {
+    outer := taint_names(["q = input()", "a = q", "b = c", "d = a"])
+    print(join(to_vec(outer), ","))
+
+    -- A nested scope starts as a copy of the outer one; inserting into it leaves outer alone.
+    inner := outer
+    insert(inner, "tmp")
+    print("{len(outer)} {len(inner)}")
+    print(join(to_vec(difference(inner, outer)), ","))
+    print(join(to_vec(union(outer, set_of(["x"]))), ","))
+    print(join(to_vec(intersect(inner, set_of(["a", "zzz"]))), ","))
+    remove(inner, "tmp")
+    print(contains(inner, "tmp"))
+
+    counts := word_counts("to be or not to be")
+    for k in keys(counts) {
+        print("{k}={get_or(counts, k, 0)}")
+    }
+    match get(counts, "maybe") {
+        some(n) -> print(n)
+        none -> print("maybe: absent")
+    }
+    print(contains(counts, "be"))
+
+    seen := set_new()
+    insert(seen, 42)
+    print(42 in seen)
+    print(7 in seen)
+}
+
+test "taint propagates through assignments" = {
+    t := taint_names(split("q = input();a = q;b = c", ";"))
+    assert_eq(to_vec(t), ["a", "q"])
+    assert_eq("b" in t, false)
+}
+
+test "counts and lookups" = {
+    m := word_counts("a b a")
+    assert_eq(get_or(m, "a", 0), 2)
+    assert_eq(get_or(m, "z", 0), 0)
+    assert_eq(keys(m), ["a", "b"])
+    assert_eq(values(m), [2, 1])
+    assert_eq(len(m), 2)
+}
+
+test "set insert is idempotent and remove deletes" = {
+    s := set_new()
+    insert(s, "x")
+    insert(s, "x")
+    assert_eq(len(s), 1)
+    remove(s, "x")
+    remove(s, "missing")
+    assert_eq(len(s), 0)
+}

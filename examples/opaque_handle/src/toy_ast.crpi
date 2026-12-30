@@ -1,0 +1,14 @@
+-- Sidecar `extern rust` decls (#116, #178). `type Tree` is an opaque handle: Crisp can store it
+-- and pass it to the functions below, but cannot read fields or call methods on it.
+
+extern rust toy_ast {
+    type Tree
+    parse(path: str, text: str) -> Tree
+    root_kind(tree: Tree) -> str
+    source_path(tree: Tree) -> str
+    node_count(tree: Tree) -> int
+    node_kinds(tree: Tree) -> vec<str>
+    node_lines(tree: Tree) -> vec<int>
+    node_targets(tree: Tree) -> vec<str>
+    node_texts(tree: Tree) -> vec<str>
+}

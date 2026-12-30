@@ -110,6 +110,19 @@ pub fn collect_module_symbols(module_path: &str, items: &[Item]) -> Vec<Symbol> 
             }),
             Item::Extern(e) => {
                 if e.rust_crate.is_some() {
+                    // Opaque `type Name` handles are visible crate-wide, like prelude types (#178).
+                    for t in &e.types {
+                        symbols.push(Symbol {
+                            key: SymbolKey {
+                                module: module_path.to_string(),
+                                name: t.name.clone(),
+                            },
+                            kind: SymbolKind::PreludeType,
+                            visibility: Visibility::Public,
+                            span: t.span,
+                            from_prelude: true,
+                        });
+                    }
                     continue;
                 }
                 for f in &e.functions {

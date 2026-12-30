@@ -32,6 +32,7 @@ pub fn emit_crate(cir: &CirCrate) -> EmitResult {
     map.set_type_modules(collect_type_modules(cir));
     map.set_rust_extern_spans(cir.rust_extern_spans.clone());
     map.set_rust_extern_vec_params(cir.rust_extern_vec_params.clone());
+    map.set_rust_extern_ref_params(cir.rust_extern_ref_params.clone());
     let mut modules = Vec::new();
     let has_main = cir.modules.iter().any(|m| m.path == "main");
     let has_lib = cir.modules.iter().any(|m| m.path == "lib");
@@ -1093,7 +1094,20 @@ pub(crate) fn emit_expr(
                 emit_expr(out, right_e, current_module, map);
                 let _ = write!(out, "))");
             } else if *op == CirBinOp::In {
-                if expr_is_vec_container(right) {
+                let coll = coll_expr_ty(right).and_then(|t| {
+                    crate::coll_emit::coll_ty(t, &|x| {
+                        format_ty_in(x, current_module, &map.type_modules)
+                    })
+                });
+                if let Some(c) = coll
+                    && let Some(t) = crate::coll_emit::coll_template("contains", 2, &c)
+                {
+                    let ops = [
+                        (right.as_ref(), crisp_ownership::OwnershipMode::Borrow),
+                        (left.as_ref(), crisp_ownership::OwnershipMode::Borrow),
+                    ];
+                    emit_coll_template(out, &t, &ops, current_module, map);
+                } else if expr_is_vec_container(right) {
                     emit_vec_receiver(out, right, current_module, map);
                     let _ = write!(out, ".iter().any(|e| e == &(");
                     emit_expr(out, left, current_module, map);
@@ -1833,7 +1847,21 @@ fn walk_expr_index_assign(expr: &CirExpr, names: &mut HashSet<String>) {
         | CirExpr::Async { body: expr, .. }
         | CirExpr::Unsafe { body: expr, .. }
         | CirExpr::Loop { body: expr, .. } => walk_expr_index_assign(expr, names),
-        CirExpr::Call { args, .. } => {
+        CirExpr::Call { callee, args, .. } => {
+            // `insert` / `remove` on a local `set` / `map` need `let mut` (#180).
+            if matches!(callee.as_str(), "insert" | "remove")
+                && let Some(first) = args.first()
+            {
+                let inner = match &first.expr {
+                    CirExpr::Borrow { expr, .. } => expr.as_ref(),
+                    other => other,
+                };
+                if let CirExpr::Ident { name, ty, .. } = inner
+                    && crate::coll_emit::coll_ty(ty, &format_ty).is_some()
+                {
+                    names.insert(name.clone());
+                }
+            }
             for a in args {
                 walk_expr_index_assign(&a.expr, names);
             }
@@ -2033,6 +2061,46 @@ fn cir_call_first_arg_is_vec(args: &[crisp_cir::CirCallArg]) -> bool {
         .unwrap_or(false)
 }
 
+/// Value type of a `set` / `map` receiver, including `xs[i]` and `match` results (#180).
+fn coll_expr_ty(expr: &CirExpr) -> Option<&CirTy> {
+    match expr {
+        CirExpr::Index { ty, .. } => Some(ty),
+        CirExpr::Clone { expr, .. } | CirExpr::Borrow { expr, .. } => coll_expr_ty(expr),
+        other => cir_expr_value_ty(other),
+    }
+}
+
+/// Fill a `set` / `map` template (#180); `ops[0]` is the receiver.
+fn emit_coll_template(
+    out: &mut String,
+    template: &str,
+    ops: &[(&CirExpr, crisp_ownership::OwnershipMode)],
+    current_module: &str,
+    map: &mut EmitSourceMap,
+) {
+    use crate::coll_emit::Piece;
+    for piece in crate::coll_emit::pieces(template) {
+        match piece {
+            Piece::Lit(s) => out.push_str(&s),
+            Piece::Recv => emit_vec_receiver(out, ops[0].0, current_module, map),
+            Piece::MutRecv => emit_mut_vec_receiver(out, ops[0].0, current_module, map),
+            Piece::Arg(i) => {
+                let e = match ops[i].0 {
+                    CirExpr::Borrow { expr, .. } => expr.as_ref(),
+                    other => other,
+                };
+                if let CirExpr::Str { value, span } = e {
+                    map.record(out.len() as u32, *span);
+                    let _ = write!(out, "\"{}\"", escape_str(value));
+                } else {
+                    emit_expr(out, e, current_module, map);
+                }
+            }
+            Piece::OwnedArg(i) => emit_call_arg(out, ops[i].0, ops[i].1, current_module, map),
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_call_expr(
     out: &mut String,
@@ -2055,6 +2123,26 @@ fn emit_call_expr(
     if callee == "none" && args.is_empty() {
         let _ = write!(out, "None");
         return;
+    }
+    if !is_extern && callee_module.starts_with("std.") {
+        let fmt = |x: &CirTy| format_ty_in(x, current_module, &map.type_modules);
+        let coll = if crate::coll_emit::COLL_CTORS.contains(&callee) {
+            crate::coll_emit::coll_ty(ty, &fmt)
+        } else if crate::coll_emit::COLL_OPS.contains(&callee) {
+            args.first()
+                .and_then(|a| coll_expr_ty(&a.expr))
+                .and_then(|t| crate::coll_emit::coll_ty(t, &fmt))
+        } else {
+            None
+        };
+        if let Some(c) = coll
+            && let Some(t) = crate::coll_emit::coll_template(callee, args.len(), &c)
+        {
+            let ops: Vec<(&CirExpr, crisp_ownership::OwnershipMode)> =
+                args.iter().map(|a| (&a.expr, a.mode)).collect();
+            emit_coll_template(out, &t, &ops, current_module, map);
+            return;
+        }
     }
     if is_extern {
         let _ = write!(out, "{callee}(");
@@ -2390,6 +2478,14 @@ fn emit_rust_crate_call(
                 }
                 if map.rust_extern_vec_param(crate_name, callee, i) {
                     emit_rust_vec_arg(out, &arg.expr, current_module, map);
+                } else if map.rust_extern_ref_param(crate_name, callee, i) {
+                    let inner = match &arg.expr {
+                        CirExpr::Borrow { expr, .. } | CirExpr::Clone { expr, .. } => expr.as_ref(),
+                        other => other,
+                    };
+                    let _ = write!(out, "&(");
+                    emit_expr(out, inner, current_module, map);
+                    let _ = write!(out, ")");
                 } else {
                     emit_call_arg(out, &arg.expr, arg.mode, current_module, map);
                 }
@@ -2871,6 +2967,15 @@ fn format_ty_in(
             "set" => "std::collections::HashSet<i64>".into(),
             other => qualify_type_name(other, current_module, type_modules),
         },
+        CirTy::Named { name, args }
+            if (name == "set" && args.len() == 1) || (name == "map" && args.len() == 2) =>
+        {
+            let parts: Vec<String> = args
+                .iter()
+                .map(|a| format_ty_in(a, current_module, type_modules))
+                .collect();
+            crate::coll_emit::coll_rust_ty(name, &parts).unwrap_or_default()
+        }
         CirTy::Named { name, args } => format!(
             "{}<{}>",
             qualify_type_name(name, current_module, type_modules),

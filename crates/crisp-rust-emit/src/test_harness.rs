@@ -235,6 +235,16 @@ impl HarnessCtx<'_> {
             .map(String::as_str)
     }
 
+    fn rust_extern_ref_param(&self, crate_name: &str, item: &str, i: usize) -> bool {
+        self.cir
+            .and_then(|c| {
+                c.rust_extern_ref_params
+                    .get(&(crate_name.to_string(), item.to_string()))
+            })
+            .and_then(|v| v.get(i).copied())
+            .unwrap_or(false)
+    }
+
     fn rust_extern_vec_param(&self, crate_name: &str, item: &str, i: usize) -> bool {
         self.cir
             .and_then(|c| {
@@ -451,6 +461,13 @@ fn harness_walk_index_assign(expr: &Expr, names: &mut HashSet<String>) {
             harness_walk_index_assign(right, names);
         }
         ExprKind::Call { args, func, .. } => {
+            // `insert` / `remove` on a `set` / `map` mutate their first argument (#180).
+            if let ExprKind::Ident(f) = &func.kind
+                && matches!(f.name.as_str(), "insert" | "remove")
+                && let Some(ExprKind::Ident(recv)) = args.first().map(|a| &a.kind)
+            {
+                names.insert(recv.name.clone());
+            }
             harness_walk_index_assign(func, names);
             for a in args {
                 harness_walk_index_assign(a, names);
@@ -476,6 +493,42 @@ fn emit_pat_for_test(ctx: &HarnessCtx<'_>, pat: &crisp_ast::pat::Pat) -> String 
         PatKind::Literal(e) => emit_expr(ctx, e),
         _ => "_".into(),
     }
+}
+
+/// `set` / `map` prelude calls in `test` blocks (#180).
+fn emit_coll_call_for_test(
+    ctx: &HarnessCtx<'_>,
+    name: &str,
+    args: &[Expr],
+    span: Span,
+) -> Option<String> {
+    let ty = if crate::coll_emit::COLL_CTORS.contains(&name) {
+        ctx.expr_ty(span)?
+    } else if crate::coll_emit::COLL_OPS.contains(&name) {
+        ctx.expr_ty(args.first()?.span)?
+    } else {
+        return None;
+    };
+    let c = crate::coll_emit::coll_ty(&crisp_cir::CirTy::from_ty(ty), &crate::emit::format_ty)?;
+    let t = crate::coll_emit::coll_template(name, args.len(), &c)?;
+    let ops: Vec<&Expr> = args.iter().collect();
+    Some(fill_coll_for_test(ctx, &t, &ops))
+}
+
+fn fill_coll_for_test(ctx: &HarnessCtx<'_>, template: &str, ops: &[&Expr]) -> String {
+    use crate::coll_emit::Piece;
+    let mut out = String::new();
+    for piece in crate::coll_emit::pieces(template) {
+        match piece {
+            Piece::Lit(s) => out.push_str(&s),
+            Piece::Recv | Piece::MutRecv => out.push_str(&emit_expr(ctx, ops[0])),
+            Piece::Arg(i) => out.push_str(&emit_expr(ctx, ops[i])),
+            Piece::OwnedArg(i) => {
+                out.push_str(&emit_call_arg_for_test(ctx, ops[i], OwnershipMode::Owned))
+            }
+        }
+    }
+    out
 }
 
 fn emit_prelude_call_for_test(ctx: &HarnessCtx<'_>, name: &str, args: &[Expr]) -> Option<String> {
@@ -783,6 +836,11 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                 return emit_assert_eq(args, &arg_strs);
             }
             if let ExprKind::Ident(id) = &func.kind
+                && let Some(out) = emit_coll_call_for_test(ctx, &id.name, args, expr.span)
+            {
+                return out;
+            }
+            if let ExprKind::Ident(id) = &func.kind
                 && let Some(out) = emit_prelude_call_for_test(ctx, &id.name, args)
             {
                 return out;
@@ -819,6 +877,9 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                     if let Some(crate_name) = ctx.rust_crate_for(local_name) {
                         if ctx.rust_extern_vec_param(crate_name, local_name, i) {
                             return format!("{}.as_slice()", emit_expr(ctx, a));
+                        }
+                        if ctx.rust_extern_ref_param(crate_name, local_name, i) {
+                            return format!("&({})", emit_expr(ctx, a));
                         }
                         if matches!(a.kind, ExprKind::Str(_) | ExprKind::RawStr(_)) {
                             return emit_call_arg_for_test(ctx, a, OwnershipMode::Borrow);
@@ -862,6 +923,15 @@ fn emit_expr(ctx: &HarnessCtx<'_>, expr: &Expr) -> String {
                     emit_expr(ctx, left),
                     emit_expr(ctx, right)
                 );
+            }
+            if matches!(op, crisp_ast::expr::BinaryOp::In)
+                && let Some(c) = ctx
+                    .expr_ty(right.span)
+                    .map(crisp_cir::CirTy::from_ty)
+                    .and_then(|t| crate::coll_emit::coll_ty(&t, &crate::emit::format_ty))
+                && let Some(t) = crate::coll_emit::coll_template("contains", 2, &c)
+            {
+                return fill_coll_for_test(ctx, &t, &[right.as_ref(), left.as_ref()]);
             }
             if matches!(op, crisp_ast::expr::BinaryOp::In) {
                 let rhs = right.as_ref();

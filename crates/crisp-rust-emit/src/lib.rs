@@ -1,6 +1,7 @@
 //! Rust emission and rustc integration (spec §17.1, §17.3).
 
 mod cargo;
+mod coll_emit;
 mod emit;
 mod fallible;
 mod ice;

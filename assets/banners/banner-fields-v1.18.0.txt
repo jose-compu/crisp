@@ -1,0 +1,5 @@
+headline: Sets, maps, and opaque Rust handles
+benefit1: set and map types for analysis state
+benefit2: Opaque extern types passed by reference
+benefit3: vec of str and bool across the Rust FFI
+tagline: Crisp Programming Language · v1.18.0

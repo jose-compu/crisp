@@ -307,6 +307,19 @@ impl CirBuilder {
                     )
                 })
                 .collect(),
+            rust_extern_ref_params: typed
+                .rust_externs
+                .iter()
+                .map(|s| {
+                    (
+                        (s.crate_name.clone(), s.item.clone()),
+                        s.params
+                            .iter()
+                            .map(|t| matches!(t, Ty::Named { name, args } if args.is_empty() && typed.opaque_types.contains(name)))
+                            .collect(),
+                    )
+                })
+                .collect(),
             inject_rust_deps: typed.inject_rust_deps.clone(),
             regex_statics: typed.regex_statics.clone(),
             walk_used: typed.walk_used,
@@ -1877,12 +1890,18 @@ fn lower_expr_raw(
                             ) && i == 1)
                         {
                             OwnershipMode::Owned
-                        } else if matches!(id.name.as_str(), "sort" | "dedup" | "push")
+                        } else if (matches!(id.name.as_str(), "sort" | "dedup" | "push")
                             && i == 0
-                            && preview_callee_module == "std.vec"
+                            && preview_callee_module == "std.vec")
+                            || (matches!(id.name.as_str(), "insert" | "remove")
+                                && i == 0
+                                && preview_callee_module == "std.collections")
                         {
                             OwnershipMode::MutBorrow
                         } else if (matches!(id.name.as_str(), "push" | "get_index") && i == 1)
+                            || (matches!(id.name.as_str(), "insert" | "get_or")
+                                && i == 2
+                                && preview_callee_module == "std.collections")
                             || callee_param_is_copy_generic(typed, &key, i)
                             || matches!(lowered, E::Lambda { .. })
                             || matches!(cir_expr_value_ty(&lowered), Some(CirTy::Fn { .. }))

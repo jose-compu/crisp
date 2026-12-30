@@ -78,7 +78,7 @@ pub enum TypeError {
         span: Span,
     },
     #[error(
-        "[E0090] `extern rust` types must be `float`, `int`, `str`, `bool`, `json`, `vec<float>`, `vec<int>`, `vec<str>`, or `vec<bool>` (`{found}` is not allowed)"
+        "[E0090] `extern rust` types must be `float`, `int`, `str`, `bool`, `json`, `vec<float>`, `vec<int>`, `vec<str>`, `vec<bool>`, or an opaque `type` declared in the block (`{found}` is not allowed)"
     )]
     InvalidExternRustTy { found: String, span: Span },
     #[error(
@@ -105,8 +105,22 @@ pub enum TypeError {
     NoEquality { ty: String, span: Span },
     #[error("[E0098] `{ty}` has no order")]
     NoOrder { ty: String, span: Span },
-    #[error("[E0099] right-hand side of `in` is not `vec<T>` or `str`")]
+    #[error("[E0099] right-hand side of `in` is not `vec<T>`, `set<T>`, `map<K, V>` or `str`")]
     InvalidInRhs { span: Span },
+    #[error(
+        "[E0103] `{ty}` cannot be a set element or map key (use `str`, `int`, `uint`, `bool`, `char` or a fixed-width integer)"
+    )]
+    InvalidCollectionKey { ty: String, span: Span },
+    #[error(
+        "[E0105] `{ty}` is an opaque `extern rust` type: `.{field}` is not declared; pass it to a declared `extern rust` function instead"
+    )]
+    OpaqueMember {
+        ty: String,
+        field: String,
+        span: Span,
+    },
+    #[error("[E0104] {message}")]
+    CollectionArg { message: String, span: Span },
     #[error(
         "[E0100] bitwise operands must have the same integer type (found `{left}` and `{right}`)"
     )]
@@ -155,6 +169,8 @@ pub struct TypedCrate {
     pub expr_tys_by_module: BTreeMap<String, HashMap<Span, Ty>>,
     /// `extern rust crate { item(...) }` signatures (#116 / #153).
     pub rust_externs: Vec<RustExternSig>,
+    /// Rust paths of opaque `type` handles from `extern rust` blocks (`local_core::Tree`, #178).
+    pub opaque_types: BTreeSet<String>,
     /// Module-level constants: `module::NAME` → type (#185).
     pub consts: BTreeMap<String, Ty>,
     /// Constants whose initializer is a plain literal (Rust `const`, not `LazyLock`, #185).
@@ -271,6 +287,8 @@ pub struct TypeChecker {
     regex_call_ids: HashMap<Span, String>,
     walk_used: bool,
     bytes_used: bool,
+    /// Crisp name → Rust path for opaque `extern rust` types (#178).
+    opaque_types: BTreeMap<String, String>,
 }
 
 impl TypeChecker {
@@ -328,6 +346,7 @@ impl TypeChecker {
             expr_tys,
             expr_tys_by_module,
             rust_externs: checker.extern_rust.into_values().collect(),
+            opaque_types: checker.opaque_types.values().cloned().collect(),
             consts: checker
                 .consts
                 .iter()
@@ -383,6 +402,7 @@ impl TypeChecker {
             regex_call_ids: HashMap::new(),
             walk_used: false,
             bytes_used: false,
+            opaque_types: BTreeMap::new(),
         }
     }
 
@@ -481,6 +501,18 @@ impl TypeChecker {
             let Some(crate_id) = &ext.rust_crate else {
                 continue;
             };
+            for t in &ext.types {
+                self.opaque_types
+                    .insert(t.name.clone(), format!("{}::{}", crate_id.name, t.name));
+            }
+        }
+        for item in &file.items {
+            let Item::Extern(ext) = item else {
+                continue;
+            };
+            let Some(crate_id) = &ext.rust_crate else {
+                continue;
+            };
             for f in &ext.functions {
                 let mut param_tys = Vec::new();
                 for p in &f.params {
@@ -492,7 +524,7 @@ impl TypeChecker {
                             span: p.span,
                         });
                     };
-                    if !rust_extern_ty_ok(&ty) {
+                    if !rust_extern_ty_ok(&ty) && !self.is_opaque_ty(&ty) {
                         return Err(TypeError::InvalidExternRustTy {
                             found: format_ty(&ty),
                             span: p.span,
@@ -505,7 +537,7 @@ impl TypeChecker {
                 } else {
                     Ty::Unit
                 };
-                if !rust_extern_ty_ok(&ret) {
+                if !rust_extern_ty_ok(&ret) && !self.is_opaque_ty(&ret) {
                     return Err(TypeError::InvalidExternRustTy {
                         found: format_ty(&ret),
                         span: f.span,
@@ -525,6 +557,10 @@ impl TypeChecker {
             }
         }
         Ok(())
+    }
+
+    fn is_opaque_ty(&self, ty: &Ty) -> bool {
+        matches!(ty, Ty::Named { name, args } if args.is_empty() && self.opaque_types.values().any(|p| p == name))
     }
 
     fn register_prelude(&mut self) {
@@ -1808,6 +1844,20 @@ impl TypeChecker {
                 Ok(ret)
             }
             ExprKind::Field { base, field } => {
+                // Opaque `extern rust` handles expose no fields or methods (#178).
+                if let ExprKind::Ident(id) = &base.kind
+                    && !self.opaque_types.is_empty()
+                    && let Ok(t) = self.lookup(env, &id.name, id.span)
+                    && let applied = self.ctx.apply(&t)
+                    && self.is_opaque_ty(&applied)
+                {
+                    let full = format_ty(&applied);
+                    return Err(TypeError::OpaqueMember {
+                        ty: full.rsplit("::").next().unwrap_or(&full).to_string(),
+                        field: field.name.clone(),
+                        span: field.span,
+                    });
+                }
                 // Enum variants: Color.Red (unit) / Color.Custom (ctor fn type)
                 if let ExprKind::Ident(id) = &base.kind
                     && let Some(variants) = self.enums.get(&id.name)
@@ -1987,6 +2037,19 @@ impl TypeChecker {
             }
             ExprKind::For { pat, iter, body } => {
                 let iter_ty = self.infer_expr(env, iter)?;
+                if let Some((_, val)) = coll_parts(&self.ctx.apply(&iter_ty)) {
+                    let hint = if val.is_some() {
+                        "for k in keys(m)"
+                    } else {
+                        "for x in to_vec(s)"
+                    };
+                    return Err(TypeError::CollectionArg {
+                        message: format!(
+                            "`for` cannot loop over a `set` or `map` directly; use `{hint}` (sorted order)"
+                        ),
+                        span: iter.span,
+                    });
+                }
                 let elem = self.ctx.fresh();
                 let vec_ty = vec_of(elem.clone());
                 unify(&mut self.ctx, &iter_ty, &vec_ty)?;
@@ -3453,7 +3516,54 @@ impl TypeChecker {
             self.require_equality(&args[0], left.span)?;
             return Ok(Ty::Bool);
         }
+        if let Some((key, _)) = coll_parts(&r) {
+            self.unify_coll_key(&key, &lt, left.span)?;
+            return Ok(Ty::Bool);
+        }
         Err(TypeError::InvalidInRhs { span: right.span })
+    }
+
+    /// Set element / map key argument (#180): `str` literals and slices key a `set<str>`.
+    fn coll_key_arg(&mut self, env: &mut TypeEnv, key: &Ty, arg: &Expr) -> Result<(), TypeError> {
+        let a = self.infer_expr(env, arg)?;
+        self.unify_coll_key(key, &a, arg.span)
+    }
+
+    fn unify_coll_key(&mut self, key: &Ty, arg_ty: &Ty, span: Span) -> Result<(), TypeError> {
+        let a = normalize_coll_key(self.ctx.apply(arg_ty));
+        let k = self.ctx.apply(key);
+        if !(matches!(k, Ty::Str) && matches!(a, Ty::Str)) {
+            unify(&mut self.ctx, key, &a).map_err(|e| TypeError::UnifyAt {
+                message: e.to_string(),
+                span,
+            })?;
+        }
+        let k = self.ctx.apply(key);
+        self.require_coll_key(&k, span)
+    }
+
+    fn coll_value_arg(&mut self, env: &mut TypeEnv, val: &Ty, arg: &Expr) -> Result<(), TypeError> {
+        let a = self.infer_expr(env, arg)?;
+        let a = normalize_coll_key(self.ctx.apply(&a));
+        let v = self.ctx.apply(val);
+        if matches!(v, Ty::Str) && matches!(a, Ty::Str) {
+            return Ok(());
+        }
+        unify(&mut self.ctx, val, &a).map_err(|e| TypeError::UnifyAt {
+            message: e.to_string(),
+            span: arg.span,
+        })
+    }
+
+    fn require_coll_key(&mut self, key: &Ty, span: Span) -> Result<(), TypeError> {
+        if coll_key_ok(&self.ctx.apply(key)) {
+            Ok(())
+        } else {
+            Err(TypeError::InvalidCollectionKey {
+                ty: format_ty(&self.ctx.apply(key)),
+                span,
+            })
+        }
     }
 
     fn expect_str_slice_arg(&mut self, env: &mut TypeEnv, e: &Expr) -> Result<(), TypeError> {
@@ -3646,12 +3756,129 @@ impl TypeChecker {
                 self.expect_str_slice_arg(env, &args[0])?;
                 Ok(Some(Ty::Option(Box::new(json_ty()))))
             }
+            "set_new" => {
+                arity!(0);
+                Ok(Some(set_of_ty(self.ctx.fresh())))
+            }
+            "map_new" => {
+                arity!(0);
+                let k = self.ctx.fresh();
+                let v = self.ctx.fresh();
+                Ok(Some(map_of_ty(k, v)))
+            }
+            "set_of" => {
+                arity!(1);
+                let t = self.infer_expr(env, &args[0])?;
+                let k = self.ctx.fresh();
+                unify(&mut self.ctx, &t, &vec_of(k.clone())).map_err(|e| TypeError::UnifyAt {
+                    message: e.to_string(),
+                    span: args[0].span,
+                })?;
+                let k = normalize_coll_key(self.ctx.apply(&k));
+                self.require_coll_key(&k, args[0].span)?;
+                {
+                    let ap = self.ctx.apply(&t);
+                    self.record_expr_ty(args[0].span, ap);
+                }
+                Ok(Some(set_of_ty(k)))
+            }
+            "insert" | "remove" | "get_or" | "to_vec" | "union" | "intersect" | "difference"
+            | "keys" | "values" => {
+                if args.is_empty() {
+                    arity!(1);
+                }
+                let t = self.infer_expr(env, &args[0])?;
+                let applied = self.ctx.apply(&t);
+                let Some((key, val)) = coll_parts(&applied) else {
+                    if matches!(name, "keys" | "values") {
+                        // JSON `keys` / `values` keep their prelude signature.
+                        return Ok(None);
+                    }
+                    return Err(TypeError::CollectionArg {
+                        message: format!(
+                            "`{name}` expects a `set<T>` or `map<K, V>` (found `{}`)",
+                            format_ty(&applied)
+                        ),
+                        span: args[0].span,
+                    });
+                };
+                let is_map = val.is_some();
+                let ret = match (name, val) {
+                    ("insert", None) => {
+                        arity!(2);
+                        self.coll_key_arg(env, &key, &args[1])?;
+                        Ty::Unit
+                    }
+                    ("insert", Some(v)) => {
+                        arity!(3);
+                        self.coll_key_arg(env, &key, &args[1])?;
+                        self.coll_value_arg(env, &v, &args[2])?;
+                        Ty::Unit
+                    }
+                    ("remove", _) => {
+                        arity!(2);
+                        self.coll_key_arg(env, &key, &args[1])?;
+                        Ty::Unit
+                    }
+                    ("get_or", Some(v)) => {
+                        arity!(3);
+                        self.coll_key_arg(env, &key, &args[1])?;
+                        self.coll_value_arg(env, &v, &args[2])?;
+                        self.ctx.apply(&v)
+                    }
+                    ("keys", Some(_)) | ("to_vec", None) => {
+                        arity!(1);
+                        vec_of(self.ctx.apply(&key))
+                    }
+                    ("values", Some(v)) => {
+                        arity!(1);
+                        vec_of(self.ctx.apply(&v))
+                    }
+                    ("union" | "intersect" | "difference", None) => {
+                        arity!(2);
+                        let o = self.infer_expr(env, &args[1])?;
+                        unify(&mut self.ctx, &o, &t).map_err(|e| TypeError::UnifyAt {
+                            message: e.to_string(),
+                            span: args[1].span,
+                        })?;
+                        {
+                            let ap = self.ctx.apply(&o);
+                            self.record_expr_ty(args[1].span, ap);
+                        }
+                        self.ctx.apply(&t)
+                    }
+                    _ => {
+                        let want = if is_map { "set<T>" } else { "map<K, V>" };
+                        return Err(TypeError::CollectionArg {
+                            message: format!(
+                                "`{name}` expects a `{want}` (found `{}`)",
+                                format_ty(&applied)
+                            ),
+                            span: args[0].span,
+                        });
+                    }
+                };
+                {
+                    let ap = self.ctx.apply(&t);
+                    self.record_expr_ty(args[0].span, ap);
+                }
+                Ok(Some(ret))
+            }
             "get" => {
                 if args.len() != 2 {
                     return Ok(None);
                 }
-                self.inject_rust_deps.insert("serde_json".into());
                 let t = self.infer_expr(env, &args[0])?;
+                let applied = self.ctx.apply(&t);
+                if let Some((key, Some(val))) = coll_parts(&applied) {
+                    self.coll_key_arg(env, &key, &args[1])?;
+                    {
+                        let ap = self.ctx.apply(&t);
+                        self.record_expr_ty(args[0].span, ap);
+                    }
+                    return Ok(Some(Ty::Option(Box::new(val))));
+                }
+                self.inject_rust_deps.insert("serde_json".into());
                 unify(&mut self.ctx, &t, &json_ty()).map_err(|e| TypeError::UnifyAt {
                     message: e.to_string(),
                     span: args[0].span,
@@ -3728,6 +3955,9 @@ impl TypeChecker {
                 if let Ty::Array { .. } = applied {
                     return Ok(Some(Ty::Int));
                 }
+                if coll_parts(&applied).is_some() {
+                    return Ok(Some(Ty::Int));
+                }
                 Ok(None)
             }
             "exit" => {
@@ -3766,9 +3996,16 @@ impl TypeChecker {
                     unify(&mut self.ctx, &needle, &va[0])?;
                     self.require_equality(&va[0], span)?;
                     Ok(Some(Ty::Bool))
+                } else if let Some((key, _)) = coll_parts(&b) {
+                    self.coll_key_arg(env, &key, &args[1])?;
+                    {
+                        let ap = self.ctx.apply(&bt);
+                        self.record_expr_ty(args[0].span, ap);
+                    }
+                    Ok(Some(Ty::Bool))
                 } else {
                     Err(TypeError::UnifyAt {
-                        message: "expected `str` or `vec<T>`".into(),
+                        message: "expected `str`, `vec<T>`, `set<T>` or `map<K, V>`".into(),
                         span: args[0].span,
                     })
                 }
@@ -4109,6 +4346,10 @@ impl TypeChecker {
                     "str" => Ok(Ty::Str),
                     "json" => Ok(json_ty()),
                     "bytes" => Ok(bytes_ty()),
+                    other if self.opaque_types.contains_key(other) => Ok(Ty::Named {
+                        name: self.opaque_types[other].clone(),
+                        args: vec![],
+                    }),
                     other => Ok(Ty::Named {
                         name: other.to_string(),
                         args: vec![],
@@ -4430,6 +4671,18 @@ fn infer_std_call_dispatch(name: &str) -> bool {
             | "hex"
             | "starts_with_bytes"
             | "find_bytes"
+            | "set_new"
+            | "set_of"
+            | "map_new"
+            | "insert"
+            | "remove"
+            | "get_or"
+            | "to_vec"
+            | "union"
+            | "intersect"
+            | "difference"
+            | "keys"
+            | "values"
     )
 }
 
@@ -5028,6 +5281,55 @@ fn stdlib_fn_types() -> Vec<(&'static str, Ty)> {
             },
         ),
     ]
+}
+
+/// `set<T>` (#180).
+fn set_of_ty(elem: Ty) -> Ty {
+    Ty::Named {
+        name: "set".into(),
+        args: vec![elem],
+    }
+}
+
+/// `map<K, V>` (#180).
+fn map_of_ty(key: Ty, val: Ty) -> Ty {
+    Ty::Named {
+        name: "map".into(),
+        args: vec![key, val],
+    }
+}
+
+/// `(key, Some(value))` for `map<K, V>`, `(elem, None)` for `set<T>`.
+pub fn coll_parts(ty: &Ty) -> Option<(Ty, Option<Ty>)> {
+    match ty {
+        Ty::Named { name, args } if name == "set" && args.len() == 1 => {
+            Some((args[0].clone(), None))
+        }
+        Ty::Named { name, args } if name == "map" && args.len() == 2 => {
+            Some((args[0].clone(), Some(args[1].clone())))
+        }
+        _ => None,
+    }
+}
+
+fn normalize_coll_key(ty: Ty) -> Ty {
+    match ty {
+        Ty::StrSlice => Ty::Str,
+        Ty::Ref { inner, .. } if matches!(*inner, Ty::Str | Ty::StrSlice) => Ty::Str,
+        other => other,
+    }
+}
+
+/// Hashable, ordered scalars only, so `keys` / `to_vec` can sort (#180).
+fn coll_key_ok(ty: &Ty) -> bool {
+    match ty {
+        Ty::Var(_) | Ty::Str | Ty::Int | Ty::UInt | Ty::Bool | Ty::Char => true,
+        Ty::Named { name, args } if args.is_empty() => matches!(
+            name.as_str(),
+            "u8" | "u16" | "u32" | "u64" | "u128" | "i8" | "i16" | "i32" | "i64" | "i128"
+        ),
+        _ => false,
+    }
 }
 
 /// `bytes` is `vec<u8>` (#188).

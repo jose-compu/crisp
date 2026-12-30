@@ -190,6 +190,9 @@ fn is_clone_ty(ty: &Ty, gens: &[String]) -> bool {
         || matches!(ty, Ty::Var(_))
         || matches!(ty, Ty::Named { name, args } if args.is_empty() && gens.iter().any(|g| g == name))
         || matches!(ty, Ty::Named { name, args } if args.is_empty() && is_user_record(name))
+        // `b := a` on a `set` / `map` copies when `a` is used again (#180).
+        || matches!(ty, Ty::Named { name, args }
+            if (name == "set" || name == "map") && args.iter().all(|a| is_clone_ty(a, gens)))
 }
 
 fn is_user_record(name: &str) -> bool {
@@ -484,7 +487,12 @@ impl<'a> Collector<'a> {
             ExprKind::Cast { expr: inner, .. } => self.walk_expr(inner),
             ExprKind::Call { func, args } => {
                 if let ExprKind::Ident(id) = &func.kind
-                    && matches!(id.name.as_str(), "sort" | "dedup" | "push")
+                    && (matches!(id.name.as_str(), "sort" | "dedup" | "push")
+                        || (matches!(id.name.as_str(), "insert" | "remove")
+                            && args
+                                .first()
+                                .and_then(|a| self.typed.expr_ty_in(self.module, a.span))
+                                .is_some_and(|t| crisp_typeck::coll_parts(t).is_some())))
                 {
                     let json_receiver = args
                         .first()
@@ -496,7 +504,10 @@ impl<'a> Collector<'a> {
                         } else if let Some(first) = args.first() {
                             self.walk_expr(first);
                         }
-                        if id.name == "push" && args.len() >= 2 {
+                        if id.name == "insert" && args.len() == 3 {
+                            self.walk_expr(&args[1]);
+                            self.apply_mode_to_expr(&args[2], OwnershipMode::Owned);
+                        } else if id.name == "push" && args.len() >= 2 {
                             self.apply_mode_to_expr(&args[1], OwnershipMode::Owned);
                             for arg in args.iter().skip(2) {
                                 self.walk_expr(arg);
@@ -579,6 +590,11 @@ impl<'a> Collector<'a> {
                                     | "parse_toml"
                                     | "parse_yaml"
                                     | "read_bytes"
+                                    | "set_of"
+                                    | "to_vec"
+                                    | "union"
+                                    | "intersect"
+                                    | "difference"
                             )
                     );
                     for arg in args {
@@ -814,6 +830,7 @@ impl<'a> Collector<'a> {
                             .unwrap_or(&[]),
                     )
                     && !is_copy_ty(&ty)
+                    && !matches!(&ty, Ty::Named { name, .. } if self.typed.opaque_types.contains(name))
                 {
                     out.push(AutoClone {
                         binding: name.clone(),

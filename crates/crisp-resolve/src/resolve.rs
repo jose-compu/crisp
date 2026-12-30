@@ -136,6 +136,22 @@ impl Resolver {
             });
         }
 
+        // Opaque `extern rust` types from any `.crpi` / extern block are crate-wide (#178).
+        let opaque: Vec<SymbolKey> = self
+            .global
+            .values()
+            .filter(|s| s.from_prelude && matches!(s.kind, SymbolKind::PreludeType))
+            .filter(|s| !scope.contains_key(&s.key.name))
+            .map(|s| s.key.clone())
+            .collect();
+        for key in opaque {
+            scope.insert(key.name.clone(), key.clone());
+            bindings.push(ResolvedBinding {
+                local_name: key.name.clone(),
+                symbol: key,
+            });
+        }
+
         for sym in collect_module_symbols(current, &file.items) {
             // A local item shadows a prelude name of the same spelling (#173).
             scope.insert(sym.key.name.clone(), sym.key.clone());

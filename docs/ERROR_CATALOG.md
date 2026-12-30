@@ -28,7 +28,7 @@ User-facing Crisp toolchain errors use codes in the `E00xx`–`E009x` range. Pre
 | E0087 | typeck | Invalid `as` target — only `int` and `float` ([#112](https://github.com/jose-compu/crisp/issues/112)) |
 | E0088 | typeck | Cannot infer `vec` element type — pin (`-> vec<float> = new()`, or `push`) ([#119](https://github.com/jose-compu/crisp/issues/119)) |
 | E0089 | typeck | Rust import not declared in `extern rust` — add a signature (`float`/`int`/`str`/`bool`/`json` or `vec<float>`/`vec<int>`/`vec<str>`/`vec<bool>`) ([#116](https://github.com/jose-compu/crisp/issues/116), [#153](https://github.com/jose-compu/crisp/issues/153), [#158](https://github.com/jose-compu/crisp/issues/158), [#168](https://github.com/jose-compu/crisp/issues/168)) |
-| E0090 | typeck / emit | `extern rust` type is not `float`/`int`/`str`/`bool`/`json`/`vec<float>`/`vec<int>`/`vec<str>`/`vec<bool>`, or rustc rejected the declared signature (user assertion, not a crisp bug) ([#116](https://github.com/jose-compu/crisp/issues/116), [#153](https://github.com/jose-compu/crisp/issues/153), [#158](https://github.com/jose-compu/crisp/issues/158), [#168](https://github.com/jose-compu/crisp/issues/168)) |
+| E0090 | typeck / emit | `extern rust` type is not `float`/`int`/`str`/`bool`/`json`/`vec<float>`/`vec<int>`/`vec<str>`/`vec<bool>` or an opaque `type` declared in an `extern rust` block ([#178](https://github.com/jose-compu/crisp/issues/178)), or rustc rejected the declared signature (user assertion, not a crisp bug) ([#116](https://github.com/jose-compu/crisp/issues/116), [#153](https://github.com/jose-compu/crisp/issues/153), [#158](https://github.com/jose-compu/crisp/issues/158), [#168](https://github.com/jose-compu/crisp/issues/168)) |
 | E0091 | typeck | `dyn Trait` is not supported — write a generic bound (`T: Trait`) or a concrete type ([#59](https://github.com/jose-compu/crisp/issues/59)) |
 | E0092 | typeck | `impl Trait for Type` extra method, missing required method, or signature mismatch ([#59](https://github.com/jose-compu/crisp/issues/59)) |
 | E0093 | typeck | Value is not allowed in a JSON slot — use str/int/float/bool/none, `{ k: v }`, or `[…]` ([#166](https://github.com/jose-compu/crisp/issues/166), [#169](https://github.com/jose-compu/crisp/issues/169)) |
@@ -47,10 +47,13 @@ User-facing Crisp toolchain errors use codes in the `E00xx`–`E009x` range. Pre
 | E0096 | errors | Module constant initializer may throw — constants must not produce errors ([#185](https://github.com/jose-compu/crisp/issues/185)) |
 | E0097 | typeck | Type has no equality (`PartialEq`) — `contains`, `in`, `==` on `vec<T>`, `dedup` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
 | E0098 | typeck | Type has no order (`Ord`) — `sort` on `vec<T>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
-| E0099 | typeck | Right-hand side of `in` is not `str` or `vec<T>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
+| E0099 | typeck | Right-hand side of `in` is not `str`, `vec<T>`, `set<T>` or `map<K, V>` ([#193](https://github.com/jose-compu/crisp/issues/193)) |
 | E0100 | typeck | Bitwise, shift, or wrapping operator on a non-integer, or on two different widths ([#186](https://github.com/jose-compu/crisp/issues/186)) |
 | E0101 | typeck | Constant shift count greater than or equal to the bit width ([#186](https://github.com/jose-compu/crisp/issues/186)) |
 | E0102 | typeck | Invalid `regex(...)` pattern ([#184](https://github.com/jose-compu/crisp/issues/184)) |
+| E0103 | typeck | Set element or map key type is not `str`, `int`, `uint`, `bool`, `char` or a fixed-width integer ([#180](https://github.com/jose-compu/crisp/issues/180)) |
+| E0104 | typeck | Set or map function called on another type (for example `insert` on a `vec`), or `for` over a `set` / `map` (use `to_vec` / `keys`) ([#180](https://github.com/jose-compu/crisp/issues/180)) |
+| E0105 | typeck | Field or method access on an opaque `extern rust` type; pass the handle to a declared extern function instead ([#178](https://github.com/jose-compu/crisp/issues/178)) |
 | E0074 | resolve / CIR / LSP | Resolve error (also used as wrap code in several crates) |
 | E0080 | seal | `crisp.lock` drift or missing/stale sealed API entry — including a changed `pub` generic scheme (`identity<T: Clone>…`); regenerate lock or restore the pinned API ([#76](https://github.com/jose-compu/crisp/issues/76)) |
 | E0081 | tests | Runtime `cargo test` failed for injected tests |

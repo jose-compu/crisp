@@ -314,33 +314,45 @@ pub fn try_emit_stdlib_call(
             true
         }
         "__crisp_json_is_object" if !args.is_empty() => {
+            // Parenthesize so a borrowed receiver gives a bool, not &bool.
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".is_object()");
+            let _ = write!(out, ").is_object()");
             true
         }
         "__crisp_json_is_array" if !args.is_empty() => {
+            // Parenthesize so a borrowed receiver gives a bool, not &bool.
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".is_array()");
+            let _ = write!(out, ").is_array()");
             true
         }
         "__crisp_json_is_string" if !args.is_empty() => {
+            // Parenthesize so a borrowed receiver gives a bool, not &bool.
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".is_string()");
+            let _ = write!(out, ").is_string()");
             true
         }
         "__crisp_json_is_number" if !args.is_empty() => {
+            // Parenthesize so a borrowed receiver gives a bool, not &bool.
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".is_number()");
+            let _ = write!(out, ").is_number()");
             true
         }
         "__crisp_json_is_bool" if !args.is_empty() => {
+            // Parenthesize so a borrowed receiver gives a bool, not &bool.
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".is_bool()");
+            let _ = write!(out, ").is_bool()");
             true
         }
         "__crisp_json_is_null" if !args.is_empty() => {
+            // Parenthesize so a borrowed receiver gives a bool, not &bool.
+            let _ = write!(out, "(");
             emit_expr(out, &args[0].expr, current_module, map);
-            let _ = write!(out, ".is_null()");
+            let _ = write!(out, ").is_null()");
             true
         }
         "__crisp_json_object" if args.len() >= 2 => {
@@ -528,6 +540,37 @@ pub(crate) fn regex_static_ident(expr: &CirExpr) -> Option<&str> {
         } => regex_static_ident(inner),
         _ => None,
     }
+}
+
+/// Qualify calls to crate-root runtime helpers (__crisp_*) with crate:: so code in
+/// submodules and in test blocks resolves them (#230). Definitions (fn __crisp_*) and
+/// already qualified names are left alone.
+pub fn qualify_runtime_helpers(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let mut out = String::with_capacity(src.len() + 64);
+    let mut i = 0;
+    while let Some(pos) = src[i..].find("__crisp_") {
+        let at = i + pos;
+        out.push_str(&src[i..at]);
+        let mut end = at;
+        while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
+            end += 1;
+        }
+        let prev_ident = at > 0
+            && (bytes[at - 1].is_ascii_alphanumeric()
+                || bytes[at - 1] == b'_'
+                || bytes[at - 1] == b':');
+        let before = src[..at].trim_end();
+        let is_def = before.ends_with("fn");
+        let is_call = bytes.get(end) == Some(&b'(');
+        if !prev_ident && !is_def && is_call {
+            out.push_str("crate::");
+        }
+        out.push_str(&src[at..end]);
+        i = end;
+    }
+    out.push_str(&src[i..]);
+    out
 }
 
 pub fn stdlib_support_snippet(cir: &CirCrate) -> String {

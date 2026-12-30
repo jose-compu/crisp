@@ -80,7 +80,10 @@ pub(crate) fn write_cargo_project_unlocked(
         {
             lib_rs.push_str(tests);
         }
-        atomic_write(&src.join("lib.rs"), &lib_rs)?;
+        atomic_write(
+            &src.join("lib.rs"),
+            &crate::stdlib_emit::qualify_runtime_helpers(&lib_rs),
+        )?;
     } else {
         let mut main_rs = emitted.lib_rs.clone();
         if let Some(map) = tests_by_module
@@ -88,7 +91,10 @@ pub(crate) fn write_cargo_project_unlocked(
         {
             main_rs.push_str(tests);
         }
-        atomic_write(&src.join("main.rs"), &main_rs)?;
+        atomic_write(
+            &src.join("main.rs"),
+            &crate::stdlib_emit::qualify_runtime_helpers(&main_rs),
+        )?;
         if let Some(lib_body) = &emitted.lib_module_rs {
             let mut lib_rs = lib_body.clone();
             if let Some(map) = tests_by_module
@@ -96,7 +102,10 @@ pub(crate) fn write_cargo_project_unlocked(
             {
                 lib_rs.push_str(tests);
             }
-            atomic_write(&src.join("lib.rs"), &lib_rs)?;
+            atomic_write(
+                &src.join("lib.rs"),
+                &crate::stdlib_emit::qualify_runtime_helpers(&lib_rs),
+            )?;
         }
     }
 
@@ -113,7 +122,7 @@ pub(crate) fn write_cargo_project_unlocked(
         {
             body.push_str(tests);
         }
-        atomic_write(&path, &body)?;
+        atomic_write(&path, &crate::stdlib_emit::qualify_runtime_helpers(&body))?;
     }
 
     Ok(out_dir)

@@ -1,0 +1,5 @@
+headline: Bugfix patch for multi-module code
+benefit1: Bytes and walk helpers work from submodules
+benefit2: JSON checks work directly in if conditions
+benefit3: Map keys, slices, and some values emit correctly
+tagline: Crisp Programming Language · v1.18.1

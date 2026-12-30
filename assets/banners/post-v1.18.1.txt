@@ -1,0 +1,14 @@
+Crisp v1.18.1 is out. This patch fixes five compiler bugs found while porting lacan-scan's artifacts.rs to Crisp, so the header checks for safetensors and GGUF files can move out of the Rust shim:
+
+- Submodules: std.bytes functions (read_bytes, u32_le, utf8, and the rest) and walk now compile when called from a submodule. The generated code reaches the crate-root runtime helpers through crate::, so there is no E0425.
+- JSON checks: is_object, is_array and the other std.json predicates return bool in if conditions instead of &bool.
+- Maps: keys, values and get_or on a map that comes from an if or match expression now use the map operation, instead of falling back to the std.json keys or to a helper that does not exist.
+- Slices and options: a slice bound such as b[p1..p1 + n] is parenthesized before the usize cast, some(join(...)) stores an owned value, and get(v, k) works on a local json bound from a match without a typed helper.
+
+All fixes are in the compiler. Existing Crisp code needs no changes, and check times stay within 2% of v1.18.0 on lacan-scan.
+
+Install or upgrade with cargo install crisp-lang --locked.
+
+Release notes: https://github.com/jose-compu/crisp/releases/tag/v1.18.1
+
+#Crisp #Rust #ProgrammingLanguages #Compilers #OpenSource

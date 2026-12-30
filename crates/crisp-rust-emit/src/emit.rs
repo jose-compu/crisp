@@ -1522,8 +1522,9 @@ pub(crate) fn emit_expr(
                 let _ = write!(out, "); let __n = __v.len(); let __lo = ");
                 match lo {
                     Some(lo) => {
+                        let _ = write!(out, "(");
                         emit_expr(out, lo, current_module, map);
-                        let _ = write!(out, " as usize");
+                        let _ = write!(out, ") as usize");
                     }
                     None => {
                         let _ = write!(out, "0usize");
@@ -1532,8 +1533,9 @@ pub(crate) fn emit_expr(
                 let _ = write!(out, "; let __hi = ");
                 match hi {
                     Some(hi) => {
+                        let _ = write!(out, "(");
                         emit_expr(out, hi, current_module, map);
-                        let _ = write!(out, " as usize");
+                        let _ = write!(out, ") as usize");
                     }
                     None => {
                         let _ = write!(out, "__n");
@@ -2044,7 +2046,9 @@ fn cir_expr_value_ty(expr: &CirExpr) -> Option<&CirTy> {
         | CirExpr::Call { ty, .. }
         | CirExpr::Field { ty, .. }
         | CirExpr::MethodCall { ty, .. }
-        | CirExpr::AssocCall { ty, .. } => Some(ty),
+        | CirExpr::AssocCall { ty, .. }
+        | CirExpr::If { ty, .. }
+        | CirExpr::Match { ty, .. } => Some(ty),
         CirExpr::Clone { expr, .. } => cir_expr_value_ty(expr),
         CirExpr::Borrow { expr, .. } => cir_expr_value_ty(expr),
         _ => None,
@@ -2115,8 +2119,27 @@ fn emit_call_expr(
     map: &mut EmitSourceMap,
 ) {
     if callee == "some" && args.len() == 1 {
+        // some(x) stores an owned payload: drop borrows and turn &str into String.
+        let inner = match ty {
+            CirTy::Option(inner) => Some(inner.as_ref()),
+            _ => None,
+        };
+        let arg = match &args[0].expr {
+            CirExpr::Borrow { expr, .. } => expr.as_ref(),
+            other => other,
+        };
         let _ = write!(out, "Some(");
-        emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+        if matches!(inner, Some(CirTy::Str)) {
+            let _ = write!(out, "(");
+            emit_expr(out, arg, current_module, map);
+            let _ = write!(out, ").to_string()");
+        } else if inner.is_some_and(|t| !matches!(t, CirTy::Ref { .. })) {
+            let _ = write!(out, "(");
+            emit_expr(out, arg, current_module, map);
+            let _ = write!(out, ").clone()");
+        } else {
+            emit_call_arg(out, &args[0].expr, args[0].mode, current_module, map);
+        }
         let _ = write!(out, ")");
         return;
     }

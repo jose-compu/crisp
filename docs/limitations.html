@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Crisp Known Limitations — honest gaps vs the draft spec</title>
   <!-- SEO -->
-  <meta name="description" content="Known limitations of the Crisp v1.17.0 bootstrap versus the v0.2.0-draft spec. Honest gaps for high-performance prototyping." />
+  <meta name="description" content="Known limitations of the Crisp v1.18.0 bootstrap versus the v0.2.0-draft spec. Honest gaps for high-performance prototyping." />
   <meta name="keywords" content="Crisp limitations, Crisp roadmap, v1.11.2" />
   <meta name="author" content="Crisp / jose-compu" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -17,12 +17,12 @@
   <meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://crisp-lang.org/limitations.html" />
   <meta property="og:title" content="Crisp Known Limitations — honest gaps vs the draft spec" />
-  <meta property="og:description" content="Known limitations of the Crisp v1.17.0 bootstrap versus the v0.2.0-draft spec. Honest gaps for high-performance prototyping." />
+  <meta property="og:description" content="Known limitations of the Crisp v1.18.0 bootstrap versus the v0.2.0-draft spec. Honest gaps for high-performance prototyping." />
   <meta property="og:image" content="https://crisp-lang.org/crisp-logo.jpg" />
   <meta property="og:image:alt" content="Crisp programming language logo" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Crisp Known Limitations — honest gaps vs the draft spec" />
-  <meta name="twitter:description" content="Known limitations of the Crisp v1.17.0 bootstrap versus the v0.2.0-draft spec. Honest gaps for high-performance prototyping." />
+  <meta name="twitter:description" content="Known limitations of the Crisp v1.18.0 bootstrap versus the v0.2.0-draft spec. Honest gaps for high-performance prototyping." />
   <meta name="twitter:image" content="https://crisp-lang.org/crisp-logo.jpg" />
   <meta name="theme-color" content="#0b1220" />
   <!-- /SEO -->
@@ -34,7 +34,7 @@
 </head>
 <body>
   <div class="announce">
-    Public release <strong>v1.17.0</strong> · Spec <strong>v0.2.0-draft</strong> ·
+    Public release <strong>v1.18.0</strong> · Spec <strong>v0.2.0-draft</strong> ·
     <a href="https://github.com/jose-compu/crisp">Star on GitHub</a>
   </div>
   <header class="site-header">
@@ -54,7 +54,7 @@
   <section class="band-dark page-hero">
     <div class="wrap">
       <h1>Known limitations</h1>
-      <p class="lede">Honest gaps in the v1.17.0 public release versus the draft spec. Full list lives on the main branch.</p>
+      <p class="lede">Honest gaps in the v1.18.0 public release versus the draft spec. Full list lives on the main branch.</p>
     </div>
   </section>
 
@@ -74,7 +74,8 @@
         <li>Editor VSIX via <code>./scripts/package-vsix.sh</code>; Marketplace listing optional (#57)</li>
         <li>Install: <code>cargo install crisp-lang --locked</code> (#66).</li>
       </ul>
-      <p><strong>New in v1.17.0:</strong> <code>parse_toml</code> / <code>parse_yaml</code> return <code>?json</code>; malformed input, YAML alias bombs, multi-document YAML, and inputs over 16 MiB return <code>none</code>. No TOML/YAML serialization or line positions. <code>bytes</code> (<code>vec&lt;u8&gt;</code>) with capped <code>read_bytes</code>, LE/BE readers that return <code>none</code> out of bounds, and base64/hex/UTF-8 codecs; <code>b[i]</code> past the end still panics, and <code>bytes</code> does not cross <code>extern rust</code> yet (#192, #188).</p>
+      <p><strong>New in v1.18.0:</strong> <code>set&lt;T&gt;</code> / <code>map&lt;K, V&gt;</code> with prelude functions. Keys are strings, integers, bools, or chars (<strong>E0103</strong>); iterate over sorted <code>to_vec(s)</code> or <code>keys(m)</code>, since <code>for</code> directly over a set or map is <strong>E0104</strong>. Opaque <code>type Name</code> handles in <code>extern rust</code> blocks are passed by reference and cannot be copied; field or method access is <strong>E0105</strong> (#180, #178). <code>extern rust</code> passes <code>vec&lt;str&gt;</code> and <code>vec&lt;bool&gt;</code> as <code>&amp;[String]</code> and <code>&amp;[bool]</code> and returns owned vectors (#158).</p>
+      <p><strong>Shipped in v1.17.0:</strong> <code>parse_toml</code> / <code>parse_yaml</code> return <code>?json</code>; malformed input, YAML alias bombs, multi-document YAML, and inputs over 16 MiB return <code>none</code>. No TOML/YAML serialization or line positions. <code>bytes</code> (<code>vec&lt;u8&gt;</code>) with capped <code>read_bytes</code>, LE/BE readers that return <code>none</code> out of bounds, and base64/hex/UTF-8 codecs; <code>b[i]</code> past the end still panics, and <code>bytes</code> does not cross <code>extern rust</code> yet (#192, #188).</p>
       <p><strong>Fixed in v1.16.1:</strong> JSON <code>get_index</code>, record reuse and loop auto-clone, per-module expression types, <code>crisp test</code> interpolation/concat/owned-str/submodule imports, infallible <code>catch e</code>, <code>u128</code> module constants, and <code>std.process</code> stderr/non-UTF-8 output (#218-#226).</p>
       <p><strong>Shipped in v1.15.0:</strong> bitwise / fixed-width ints and <code>hex</code> (#186); char literals vs lifetimes and <code>std.char</code> (#187); <code>std.regex</code> with hoisted literals (<strong>E0102</strong>, #184); <code>std.json</code> <code>parse_json</code> / <code>get</code> / <code>set</code> / <code>push</code> / pretty-print (#191, #169); <code>walk</code> (no symlink follow) and path helpers (#189); <code>argv</code>, <code>exit</code>, <code>run</code> (#190); <strong>E0100</strong>–<strong>E0102</strong>.</p>
       <p><strong>Shipped in v1.14.0:</strong> prelude string helpers (<code>contains</code>, <code>find</code>, <code>trim</code>, <code>split</code>, ASCII case, byte <code>s[lo..hi]</code>, #183); vec helpers (<code>contains</code>, <code>join</code>, <code>sort</code>, <code>dedup</code>, <code>windows</code>, <code>x in xs</code>, #193); <strong>E0097</strong>–<strong>E0099</strong>.</p>
@@ -126,7 +127,7 @@
         </ul>
       </div>
     </div>
-    <p class="footer-copy">Spec v0.2.0-draft · Public release v1.17.0 · Not self-hosted</p>
+    <p class="footer-copy">Spec v0.2.0-draft · Public release v1.18.0 · Not self-hosted</p>
   </footer>
   <script src="js/prism-core.min.js"></script>
   <script src="js/prism-clike.min.js"></script>

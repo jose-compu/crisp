@@ -1723,7 +1723,9 @@ impl TypeChecker {
                     let e_ty = self.infer_expr(env, e)?;
                     unify(&mut self.ctx, &t, &e_ty)?;
                 }
-                Ok(self.ctx.apply(&t))
+                let t = self.ctx.apply(&t);
+                self.record_expr_ty(expr.span, t.clone());
+                Ok(t)
             }
             ExprKind::Match { scrutinee, arms } => {
                 let scrut = self.infer_expr(env, scrutinee)?;
@@ -1744,7 +1746,9 @@ impl TypeChecker {
                         }
                     });
                 }
-                Ok(result.unwrap_or(Ty::Unit))
+                let result = self.ctx.apply(&result.unwrap_or(Ty::Unit));
+                self.record_expr_ty(expr.span, result.clone());
+                Ok(result)
             }
             ExprKind::Lambda { params, body } => {
                 let mut local = env.clone();

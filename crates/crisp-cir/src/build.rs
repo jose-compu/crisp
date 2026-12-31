@@ -2199,7 +2199,9 @@ fn lower_expr_raw(
                     ctx,
                 ))
             }),
-            ty: CirTy::Error,
+            ty: ctx
+                .expr_ty(typed, module, expr.span)
+                .unwrap_or(CirTy::Error),
             span: expr.span,
         },
         ExprKind::Match { scrutinee, arms } => {
@@ -2261,7 +2263,9 @@ fn lower_expr_raw(
                         span: a.span,
                     })
                     .collect(),
-                ty: CirTy::Error,
+                ty: ctx
+                    .expr_ty(typed, module, expr.span)
+                    .unwrap_or(CirTy::Error),
                 span: expr.span,
             }
         }

@@ -138,7 +138,7 @@ pub(crate) fn coll_template(op: &str, nargs: usize, c: &CollTy) -> Option<String
             c.key
         ),
         ("values", true, 1) => format!(
-            "{{ let mut __e: Vec<_> = (@R).iter().collect(); __e.sort_by(|a, b| a.0.cmp(b.0)); __e.into_iter().map(|(_, v)| v.clone()).collect::<Vec<{}>>() }}",
+            "{{ let __m = &(@R); let mut __e: Vec<_> = __m.iter().collect(); __e.sort_by(|a, b| a.0.cmp(b.0)); __e.into_iter().map(|(_, v)| v.clone()).collect::<Vec<{}>>() }}",
             c.val
         ),
         ("union", false, 2) => format!("(@R).union(&(@A1)).cloned().collect::<{}>()", set_path(c)),

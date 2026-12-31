@@ -9,6 +9,17 @@ Language edition (`crisp.toml` `edition = "2026"`) tracks the abstract language 
 
 ## [Unreleased]
 
+## [1.18.1] - 2026-12-30
+
+### Fixed
+
+- Multi-module emit: submodules import the crate-root runtime helpers (`__crisp_read_bytes`, `__crisp_u32_le`, `__crisp_utf8`, `__crisp_walk_dir`, and the other `__crisp_*` helpers), so `std.bytes` functions and `walk` called from a submodule compile instead of failing with E0425 ([#230](https://github.com/jose-compu/crisp/issues/230)).
+- `std.json`: `is_object`, `is_array`, `is_string`, `is_number`, `is_bool` and `is_null` parenthesize a borrowed receiver, so they yield `bool` in `if` conditions instead of `&bool` (E0308) ([#231](https://github.com/jose-compu/crisp/issues/231)).
+- `set` / `map`: `if` and `match` expressions now keep their inferred type in the lowered code, so `keys`, `values` and `get_or` on a map returned by `if` or `match` use the map operation instead of falling back to `std.json` `keys` (E0599) or to an undefined `__crisp_coll_get_or` (E0425). `values(m)` binds its receiver first, so a temporary map is not dropped while borrowed ([#232](https://github.com/jose-compu/crisp/issues/232), [#230](https://github.com/jose-compu/crisp/issues/230)).
+- Slices: `vec` and `bytes` slice bounds are parenthesized before `as usize`, so `b[p1..p1 + n]` compiles (E0277) ([#233](https://github.com/jose-compu/crisp/issues/233)).
+- `some(x)` stores an owned payload: borrowed `str` values become `String` and other borrowed values are cloned, so `some(join(...))`, `some(trim(...))` and `some(s)` compile ([#234](https://github.com/jose-compu/crisp/issues/234)).
+- `std.json`: a local `json` bound from a `match` expression keeps its type, so `get(v, k)` on it lowers to the json accessor instead of a call to an undefined `get` ([#234](https://github.com/jose-compu/crisp/issues/234)).
+
 ## [1.18.0] - 2026-12-30
 
 ### Added

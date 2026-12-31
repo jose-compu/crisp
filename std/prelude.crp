@@ -5,7 +5,7 @@
 -- capture_name, match_line, Match, keys/values/get_index, json_object/json_array, walk_excluding,
 -- file_info, char_len, byte_len, open-ended slices xs[lo..] / xs[..hi].
 
--- v1.18.0 highlights (see std.collections): set<T> / map<K, V> via set_new, map_new, set_of,
+-- v1.18.1 highlights (see std.collections): set<T> / map<K, V> via set_new, map_new, set_of,
 -- insert, remove, contains / in, len, get -> ?V, get_or, keys / values / to_vec (sorted),
 -- union, intersect, difference. Opaque `type Name` handles in `extern rust` blocks.
 
